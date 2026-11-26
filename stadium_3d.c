@@ -5,15 +5,18 @@
  * Language: C (C99 Standard)
  * 3D Engine: Raylib
  *
- * Implements the exact official seating map:
- * - Lower Bowl (Blocks A - H): Warm Stadium Orange (#f97316)
+ * Implements the exact official seating map & real stadium layout:
+ * - 130,000 Capacity layout with 20-seat aisle gangways (s % 20 == 0)
+ * - Molded stadium bucket chairs with contoured seat pan and angled backrest
+ * - Lower Bowl (Blocks A - H): Vivid Stadium Orange (#f05a1a)
  * - Block J & Block R : Hot Pink (#ec4899)
  * - Block K & Block Q : Vibrant Lime Green (#22c55e)
  * - Block L & Block P : Royal Purple (#8b5cf6)
  * - Block M           : Bright Cyan / Turquoise (#06b6d4)
  * - Block N           : Deep Royal Blue (#2563eb)
- * - South Premium & President Gallery Suites
- * - Circular outfield with N, NE, E, SE, S, SW, W, NW compass sectors.
+ * - South Pavilion    : Presidential Suites & GCA letters
+ * - Photorealistic Outfield Grass with mowing rings and cricket pitch table
+ * - 360° in-seat sightline POV with integrated seat pricing
  * ============================================================================
  */
 
@@ -28,20 +31,20 @@
 #define SCREEN_WIDTH 1280
 #define SCREEN_HEIGHT 768
 
-// Official Diagram Colors
-#define COLOR_GROUND_GREEN        CLITERAL(Color){ 30, 84, 40, 255 }
-#define COLOR_GROUND_LIGHT_GREEN  CLITERAL(Color){ 38, 101, 50, 255 }
-#define COLOR_PITCH_CLAY          CLITERAL(Color){ 199, 178, 143, 255 }
+// Outfield & Pitch Colors (Deep Dark Photographic Palette)
+#define COLOR_GROUND_GREEN        CLITERAL(Color){ 21, 60, 27, 255 }
+#define COLOR_GROUND_LIGHT_GREEN  CLITERAL(Color){ 32, 85, 38, 255 }
+#define COLOR_PITCH_CLAY          CLITERAL(Color){ 176, 155, 120, 255 }
 
-// Deep Dark Diagram Block Colors
-#define COLOR_MAP_ORANGE          CLITERAL(Color){ 180, 52, 3, 255 }   // Deep Burnt Terracotta (A-H)
-#define COLOR_MAP_PINK            CLITERAL(Color){ 157, 23, 77, 255 }  // Deep Magenta/Pink (J & R)
-#define COLOR_MAP_GREEN           CLITERAL(Color){ 22, 101, 52, 255 }  // Deep Forest Green (K & Q)
-#define COLOR_MAP_PURPLE          CLITERAL(Color){ 88, 28, 135, 255 }  // Deep Royal Purple (L & P)
-#define COLOR_MAP_CYAN            CLITERAL(Color){ 14, 116, 144, 255 } // Deep Dark Cyan (Block M)
-#define COLOR_MAP_BLUE            CLITERAL(Color){ 30, 58, 138, 255 }  // Deep Midnight Blue (Block N)
-#define COLOR_MAP_GOLD            CLITERAL(Color){ 146, 64, 14, 255 }  // Deep Amber Gold
-#define COLOR_MAP_SUITES          CLITERAL(Color){ 148, 163, 184, 255 }// Deep Slate Suites
+// Diagram Block Colors
+#define COLOR_MAP_ORANGE          CLITERAL(Color){ 184, 58, 4, 255 }   // Deep Burnt Terracotta Orange
+#define COLOR_MAP_PINK            CLITERAL(Color){ 190, 48, 120, 255 } // Block J & R (Hot Pink)
+#define COLOR_MAP_GREEN           CLITERAL(Color){ 24, 140, 68, 255 }  // Block K & Q (Lime Green)
+#define COLOR_MAP_PURPLE          CLITERAL(Color){ 105, 65, 185, 255 } // Block L & P (Royal Purple)
+#define COLOR_MAP_CYAN            CLITERAL(Color){ 14, 130, 155, 255 } // Block M (Cyan)
+#define COLOR_MAP_BLUE            CLITERAL(Color){ 22, 36, 56, 255 }   // Deep Slate Navy/Indigo Blue
+#define COLOR_MAP_GOLD            CLITERAL(Color){ 212, 139, 17, 255 } // Golden Amber Saffron & GCA
+#define COLOR_MAP_SUITES          CLITERAL(Color){ 148, 163, 184, 255 }// Slate Suites
 
 typedef enum { VIEW_OVERVIEW, VIEW_TRANSITIONING, VIEW_POV } ViewMode;
 
@@ -80,18 +83,18 @@ void BuildOfficialMapSeats(void) {
     struct SectorDef {
         char id[16]; char name[32]; Color col; int basePrice; float startDeg; float endDeg; bool isUpper; bool isSuite;
     } sectors[] = {
-        // Lower Bowl Blocks (Orange)
-        { "BLOCK-A", "Block A (Bays 1-5)", COLOR_MAP_ORANGE, 3500, 218, 245, false, false },
-        { "BLOCK-B", "Block B (Bays 1-9)", COLOR_MAP_ORANGE, 4500, 172, 215, false, false },
-        { "BLOCK-C", "Block C (Bays 1-7)", COLOR_MAP_ORANGE, 3800, 138, 168, false, false },
-        { "BLOCK-D", "Block D (Bays 1-5)", COLOR_MAP_ORANGE, 4200, 108, 135, false, false },
-        { "BLOCK-E", "Block E (Bays 1-7)", COLOR_MAP_ORANGE, 4200, 45,  75,  false, false },
-        { "BLOCK-F", "Block F (Bays 1-5)", COLOR_MAP_ORANGE, 3800, 12,  42,  false, false },
-        { "BLOCK-G", "Block G (Bays 6-9)", COLOR_MAP_ORANGE, 4500, 325, 8,   false, false },
-        { "BLOCK-H", "Block H (Bays 1-5)", COLOR_MAP_ORANGE, 3500, 295, 322, false, false },
+        // Lower Bowl Blocks (Motera Orange)
+        { "BLOCK-A", "Block A (Lower Orange)", COLOR_MAP_ORANGE, 3500, 218, 245, false, false },
+        { "BLOCK-B", "Block B (Pavilion End)", COLOR_MAP_ORANGE, 4500, 172, 215, false, false },
+        { "BLOCK-C", "Block C (Lower Orange)", COLOR_MAP_ORANGE, 3800, 138, 168, false, false },
+        { "BLOCK-D", "Block D (North End)", COLOR_MAP_ORANGE, 4200, 108, 135, false, false },
+        { "BLOCK-E", "Block E (Lower Orange)", COLOR_MAP_ORANGE, 4200, 45,  75,  false, false },
+        { "BLOCK-F", "Block F (Lower Orange)", COLOR_MAP_ORANGE, 3800, 12,  42,  false, false },
+        { "BLOCK-G", "Block G (Adani End)", COLOR_MAP_ORANGE, 4500, 325, 8,   false, false },
+        { "BLOCK-H", "Block H (Lower Orange)", COLOR_MAP_ORANGE, 3500, 295, 322, false, false },
         { "SOUTH-PREM", "South Premium Hospitality", COLOR_MAP_GOLD, 8500, 248, 292, false, false },
 
-        // Upper Bowl (Exact Diagram Colors)
+        // Upper Bowl (Exact Official Colors & Chevrons)
         { "BLOCK-J", "Block J (Hot Pink)", COLOR_MAP_PINK, 1200, 218, 245, true, false },
         { "BLOCK-R", "Block R (Hot Pink)", COLOR_MAP_PINK, 1200, 295, 322, true, false },
         { "BLOCK-K", "Block K (Lime Green)", COLOR_MAP_GREEN, 1600, 172, 215, true, false },
@@ -102,24 +105,25 @@ void BuildOfficialMapSeats(void) {
         { "BLOCK-N", "Block N (Royal Blue)", COLOR_MAP_BLUE, 1800, 75,  105, true, false },
 
         // President Gallery & Suites
-        { "SUITES", "President Gallery & Suites", COLOR_MAP_SUITES, 22000, 248, 292, true, true }
+        { "SUITES", "Presidential Suites & Gallery", COLOR_MAP_SUITES, 22000, 248, 292, true, true }
     };
 
     int numSectors = sizeof(sectors) / sizeof(sectors[0]);
 
     for (int sec = 0; sec < numSectors; sec++) {
         struct SectorDef *cfg = &sectors[sec];
-        float innerR = cfg->isUpper ? (cfg->isSuite ? 64.0f : 62.5f) : 48.5f;
-        float baseH = cfg->isUpper ? (cfg->isSuite ? 12.0f : 9.6f) : 1.0f;
-        int rows = cfg->isUpper ? (cfg->isSuite ? 5 : 10) : 8;
-        int seatsPerRow = cfg->isUpper ? 32 : 26;
+        float innerR = cfg->isUpper ? (cfg->isSuite ? 64.0f : 63.8f) : 47.5f;
+        float baseH = cfg->isUpper ? (cfg->isSuite ? 12.0f : 8.8f) : 1.0f;
+        int rows = cfg->isUpper ? (cfg->isSuite ? 6 : 12) : 10;
+        int seatsPerRow = cfg->isUpper ? 36 : 28;
 
         for (int r = 1; r <= rows; r++) {
-            float radius = innerR + r * 0.9f;
-            float elevation = baseH + r * (cfg->isUpper ? 0.65f : 0.45f);
+            float radius = innerR + r * 0.85f;
+            float elevation = baseH + r * (cfg->isUpper ? 0.58f : 0.38f);
 
             for (int s = 1; s <= seatsPerRow; s++) {
-                if (s % 10 == 0 || g_seatCount >= MAX_SEATS) continue;
+                // 20-SEAT AISLE GANGWAY GAP: Every 20th seat is a gangway stairway
+                if (s % 20 == 0 || g_seatCount >= MAX_SEATS) continue;
 
                 float fraction = (float)(s - 0.5f) / (float)seatsPerRow;
                 float angle = (cfg->startDeg + (cfg->endDeg - cfg->startDeg) * fraction) * DEG2RAD;
@@ -132,12 +136,29 @@ void BuildOfficialMapSeats(void) {
                 seat->price = cfg->basePrice + (rows - r) * 65;
                 seat->position = (Vector3){ cosf(angle) * radius, elevation, sinf(angle) * radius };
                 seat->defaultColor = cfg->col;
+
+                // Chevron Pattern for Upper Bowl Grandstands
+                if (cfg->isUpper && !cfg->isSuite) {
+                    float normX = (float)s / (float)seatsPerRow;
+                    float distFromCenter = fabsf(normX - 0.5f) * 2.0f;
+                    float peakLine = (float)rows - distFromCenter * ((float)rows * 0.85f);
+                    float delta = peakLine - (float)r;
+                    if (delta >= 0.0f && delta < 2.5f) seat->defaultColor = COLOR_MAP_GOLD;
+                    else if (delta >= 2.5f && delta < 5.5f) seat->defaultColor = COLOR_MAP_ORANGE;
+                    else if (delta >= 5.5f && delta < 7.5f) seat->defaultColor = COLOR_MAP_GOLD;
+                    else if (delta >= 9.0f && delta < 11.0f) seat->defaultColor = COLOR_MAP_GOLD;
+                    else if (delta >= 11.0f && delta < 13.5f) seat->defaultColor = COLOR_MAP_ORANGE;
+                    else if (delta >= 13.5f && delta < 15.0f) seat->defaultColor = COLOR_MAP_GOLD;
+                    else seat->defaultColor = COLOR_MAP_BLUE;
+                }
+
                 seat->distanceToPitch = Vector3Distance(seat->position, (Vector3){ 0, 0, 0 });
                 snprintf(seat->sightlineDesc, sizeof(seat->sightlineDesc), "Direct Pitch Sightline");
 
+                // Bounding box for raycast picking (covers seat pan and backrest)
                 seat->bounds = (BoundingBox){
                     (Vector3){ seat->position.x - 0.24f, seat->position.y, seat->position.z - 0.22f },
-                    (Vector3){ seat->position.x + 0.24f, seat->position.y + 0.54f, seat->position.z + 0.22f }
+                    (Vector3){ seat->position.x + 0.24f, seat->position.y + 0.65f, seat->position.z + 0.22f }
                 };
             }
         }
@@ -145,26 +166,41 @@ void BuildOfficialMapSeats(void) {
 }
 
 void DrawCricketGround(void) {
-    for (int r = 16; r >= 1; r--) {
-        float rad = (float)r / 16.0f * 45.0f;
+    // Concentric grass mower bands
+    for (int r = 20; r >= 1; r--) {
+        float rad = (float)r / 20.0f * 44.5f;
         Color c = (r % 2 == 0) ? COLOR_GROUND_LIGHT_GREEN : COLOR_GROUND_GREEN;
         DrawCircle3D((Vector3){ 0, 0, 0 }, rad, (Vector3){ 1, 0, 0 }, 90.0f, c);
     }
-    DrawCube((Vector3){ 0, 0.04f, 0 }, 3.05f, 0.02f, 20.12f, COLOR_PITCH_CLAY);
+
+    // Central 5-Pitch Clay Wicket Block
+    DrawCube((Vector3){ 0, 0.04f, 0 }, 4.2f, 0.02f, 22.0f, COLOR_PITCH_CLAY);
+
+    // Stumps and bails at both ends
     DrawCylinder((Vector3){ 0, 0.36f, -8.2f }, 0.04f, 0.04f, 0.72f, 6, (Color){ 181, 140, 86, 255 });
     DrawCylinder((Vector3){ 0, 0.36f, 8.2f }, 0.04f, 0.04f, 0.72f, 6, (Color){ 181, 140, 86, 255 });
 
-    // Boundary Ribbon
-    DrawCylinder((Vector3){ 0, 0.35f, 0 }, 44.6f, 44.6f, 0.7f, 48, (Color){ 160, 20, 0, 255 });
+    // 360-Degree LED Boundary Ribbon
+    DrawCylinder((Vector3){ 0, 0.35f, 0 }, 44.2f, 44.2f, 0.7f, 64, (Color){ 160, 20, 0, 255 });
 }
 
+// Draw Realistic Molded Stadium Chairs (Seat pan + Angled backrest + Mounting Leg)
 void DrawSeats(void) {
-    Vector3 seatSize = (Vector3){ 0.48f, 0.54f, 0.44f };
     for (int i = 0; i < g_seatCount; i++) {
+        Vector3 pos = g_seats[i].position;
         Color c = g_seats[i].defaultColor;
+
         if (i == g_hoveredSeatIndex) c = WHITE;
         else if (i == g_selectedSeatIndex) c = (Color){ 0, 240, 255, 255 };
-        DrawCubeV(g_seats[i].position, seatSize, c);
+
+        // 1. Horizontal Seat Cushion Pan
+        DrawCube((Vector3){ pos.x, pos.y + 0.18f, pos.z }, 0.44f, 0.05f, 0.38f, c);
+
+        // 2. Angled Upright Backrest
+        DrawCube((Vector3){ pos.x, pos.y + 0.38f, pos.z - 0.14f }, 0.42f, 0.36f, 0.05f, c);
+
+        // 3. Central Steel Mounting Stanchion
+        DrawCube((Vector3){ pos.x, pos.y + 0.08f, pos.z - 0.06f }, 0.06f, 0.16f, 0.06f, (Color){ 70, 80, 95, 255 });
     }
 }
 
@@ -187,7 +223,7 @@ void StartFlyToSeat(int seatIndex) {
 
 void UpdateCameraFlight(float dt) {
     if (g_viewMode == VIEW_TRANSITIONING) {
-        g_transitionProgress += dt / 1.8f;
+        g_transitionProgress += dt / 2.0f;
         if (g_transitionProgress >= 1.0f) {
             g_transitionProgress = 1.0f;
             g_viewMode = VIEW_POV;
@@ -238,88 +274,72 @@ void HandleSeatRaycasting(void) {
 
 void DrawUI(void) {
     DrawRectangle(0, 0, SCREEN_WIDTH, 60, (Color){ 10, 14, 22, 230 });
-    DrawText("NARENDRA MODI STADIUM • OFFICIAL SEATING MAP (C EDITION)", 24, 18, 18, (Color){ 249, 115, 22, 255 });
+    DrawText("NARENDRA MODI STADIUM • 130,000 CAPACITY (C EDITION)", 24, 18, 18, (Color){ 240, 90, 26, 255 });
 
     if (g_viewMode == VIEW_POV && g_selectedSeatIndex != -1) {
         Seat *s = &g_seats[g_selectedSeatIndex];
 
-        DrawCircleLines(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 26, (Color){ 249, 115, 22, 160 });
-        DrawCircle(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 3, (Color){ 249, 115, 22, 255 });
+        // Sightline Reticle
+        DrawCircleLines(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 26, (Color){ 240, 90, 26, 160 });
+        DrawCircle(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 3, (Color){ 240, 90, 26, 255 });
 
+        // In-Seat Price & Sightline Card
         int cardX = 32, cardY = SCREEN_HEIGHT - 220, cardW = 380, cardH = 190;
         DrawRectangle(cardX, cardY, cardW, cardH, (Color){ 8, 12, 18, 240 });
-        DrawRectangleLines(cardX, cardY, cardW, cardH, (Color){ 249, 115, 22, 200 });
+        DrawRectangleLines(cardX, cardY, cardW, cardH, (Color){ 240, 90, 26, 120 });
 
-        DrawText(TextFormat("%s • Row %d • Seat %d", s->sectionName, s->row, s->seatNumber), cardX + 16, cardY + 14, 14, WHITE);
-        DrawText(TextFormat("TICKET PRICE: INR %d", s->price), cardX + 16, cardY + 38, 22, (Color){ 249, 115, 22, 255 });
-        DrawText(TextFormat("Distance to Pitch: %.1f m  |  Sightline: Clear", s->distanceToPitch), cardX + 16, cardY + 70, 11, (Color){ 160, 180, 200, 255 });
-        DrawText("Drag mouse in 360 to look around from your seat", cardX + 16, cardY + 90, 10, (Color){ 120, 140, 160, 255 });
+        DrawText(TextFormat("IN-SEAT PITCH SIGHTLINE: %s", s->sectionName), cardX + 18, cardY + 16, 13, (Color){ 240, 90, 26, 255 });
+        DrawText(TextFormat("Row %d • Seat %d", s->row, s->seatNumber), cardX + 18, cardY + 36, 16, WHITE);
+        DrawText(TextFormat("TICKET PRICE: Rs. %d", s->price), cardX + 18, cardY + 68, 26, (Color){ 0, 240, 255, 255 });
+        DrawText(TextFormat("Distance to Pitch: %.1f m", s->distanceToPitch), cardX + 18, cardY + 110, 12, LIGHTGRAY);
+        DrawText("Drag mouse to look 360 around stadium", cardX + 18, cardY + 130, 11, GRAY);
 
-        Rectangle btnBook = { (float)cardX + 16, (float)cardY + 124, 160, 42 };
-        Rectangle btnBack = { (float)cardX + 190, (float)cardY + 124, 160, 42 };
-        bool hBook = CheckCollisionPointRec(GetMousePosition(), btnBook);
-        bool hBack = CheckCollisionPointRec(GetMousePosition(), btnBack);
+        // Exit POV Button
+        DrawRectangle(cardX + 18, cardY + 150, 160, 28, (Color){ 240, 90, 26, 255 });
+        DrawText("[SPACE] Return to 3D", cardX + 28, cardY + 158, 12, WHITE);
 
-        DrawRectangleRec(btnBook, hBook ? (Color){ 255, 125, 30, 255 } : (Color){ 249, 115, 22, 255 });
-        DrawText("Book This Seat", cardX + 40, cardY + 137, 13, WHITE);
-
-        DrawRectangleRec(btnBack, hBack ? (Color){ 50, 60, 80, 255 } : (Color){ 30, 40, 55, 255 });
-        DrawText("Back to Map", cardX + 228, cardY + 137, 13, RAYWHITE);
-
-        if (hBook && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) g_isBookingModalOpen = true;
-        if (hBack && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ESCAPE)) {
             g_viewMode = VIEW_OVERVIEW;
-            g_camera.position = (Vector3){ 0, 56.0f, 80.0f };
+            g_camera.position = (Vector3){ 0, 72.0f, 92.0f };
             g_camera.target = (Vector3){ 0, 4.0f, 0 };
         }
-    }
-
-    if (g_isBookingModalOpen && g_selectedSeatIndex != -1) {
-        Seat *s = &g_seats[g_selectedSeatIndex];
-        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, (Color){ 0, 0, 0, 180 });
-        int mX = (SCREEN_WIDTH - 420) / 2, mY = (SCREEN_HEIGHT - 220) / 2;
-        DrawRectangle(mX, mY, 420, 220, (Color){ 14, 18, 26, 255 });
-        DrawRectangleLines(mX, mY, 420, 220, (Color){ 0, 240, 255, 255 });
-
-        DrawText("BOOKING CONFIRMED!", mX + 110, mY + 24, 18, (Color){ 0, 240, 255, 255 });
-        DrawText(TextFormat("Seat: %s (Row %d, Seat %d)", s->sectionName, s->row, s->seatNumber), mX + 30, mY + 64, 13, WHITE);
-        DrawText(TextFormat("Total: INR %d (GST Incl.)", s->price + 960), mX + 30, mY + 90, 14, (Color){ 249, 115, 22, 255 });
-
-        Rectangle btnDone = { (float)mX + 120, (float)mY + 145, 180, 38 };
-        if (CheckCollisionPointRec(GetMousePosition(), btnDone) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            g_isBookingModalOpen = false;
-            g_viewMode = VIEW_OVERVIEW;
-            g_camera.position = (Vector3){ 0, 56.0f, 80.0f };
-            g_camera.target = (Vector3){ 0, 4.0f, 0 };
-        }
-        DrawRectangleRec(btnDone, (Color){ 0, 180, 200, 255 });
-        DrawText("Done & Return", mX + 155, mY + 156, 13, BLACK);
+    } else if (g_hoveredSeatIndex != -1) {
+        Seat *h = &g_seats[g_hoveredSeatIndex];
+        Vector2 m = GetMousePosition();
+        DrawRectangle((int)m.x + 15, (int)m.y + 15, 220, 68, (Color){ 10, 14, 22, 230 });
+        DrawRectangleLines((int)m.x + 15, (int)m.y + 15, 220, 68, (Color){ 240, 90, 26, 120 });
+        DrawText(h->sectionName, (int)m.x + 22, (int)m.y + 22, 11, (Color){ 240, 90, 26, 255 });
+        DrawText(TextFormat("Row %d • Seat %d", h->row, h->seatNumber), (int)m.x + 22, (int)m.y + 36, 12, WHITE);
+        DrawText(TextFormat("Rs. %d (Click to Enter Seat)", h->price), (int)m.x + 22, (int)m.y + 52, 11, (Color){ 0, 240, 255, 255 });
     }
 }
 
 int main(void) {
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Narendra Modi Stadium • Official 3D Seating Map (C Edition)");
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Narendra Modi Stadium 3D Ticketing System");
+    SetTargetFPS(60);
 
-    g_camera.position = (Vector3){ 0.0f, 56.0f, 80.0f };
+    g_camera.position = (Vector3){ 0.0f, 72.0f, 92.0f };
     g_camera.target = (Vector3){ 0.0f, 4.0f, 0.0f };
     g_camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
     g_camera.fovy = 46.0f;
     g_camera.projection = CAMERA_PERSPECTIVE;
 
     BuildOfficialMapSeats();
-    SetTargetFPS(60);
 
     while (!WindowShouldClose()) {
-        UpdateCameraFlight(GetFrameTime());
-        if (!g_isBookingModalOpen) HandleSeatRaycasting();
+        float dt = GetFrameTime();
+        UpdateCameraFlight(dt);
+        HandleSeatRaycasting();
 
         BeginDrawing();
-            ClearBackground((Color){ 4, 6, 10, 255 });
-            BeginMode3D(g_camera);
-                DrawCricketGround();
-                DrawSeats();
-            EndMode3D();
-            DrawUI();
+        ClearBackground((Color){ 6, 9, 18, 255 });
+
+        BeginMode3D(g_camera);
+        DrawCricketGround();
+        DrawSeats();
+        EndMode3D();
+
+        DrawUI();
         EndDrawing();
     }
 

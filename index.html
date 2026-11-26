@@ -13,6 +13,7 @@
   <!-- Three.js and GSAP for 3D graphics & camera transitions -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
 </head>
 <body>
@@ -120,7 +121,20 @@
 
       <div class="pov-hint-drag">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg>
-        Drag mouse / swipe to look around stadium in 360° from this seat
+        Drag to look 360° or tap any seat in view to jump to it
+      </div>
+
+      <!-- Quick Step Navigation to Adjacent Seats (Above, Below, Left, Right) -->
+      <div class="pov-nav-cluster">
+        <div class="pov-nav-title">ADJACENT SEAT HOPPING:</div>
+        <div class="pov-nav-grid">
+          <button id="btn-seat-up" class="btn-nav-step" title="Select Seat in Row Above">▲ Row Above</button>
+          <div class="pov-nav-sides">
+            <button id="btn-seat-left" class="btn-nav-step" title="Select Seat to Left">◀ Left Seat</button>
+            <button id="btn-seat-right" class="btn-nav-step" title="Select Seat to Right">Right Seat ▶</button>
+          </div>
+          <button id="btn-seat-down" class="btn-nav-step" title="Select Seat in Row Below">▼ Row Below</button>
+        </div>
       </div>
 
       <div class="pov-actions">

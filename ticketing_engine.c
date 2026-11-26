@@ -142,6 +142,7 @@ void GenerateStadiumManifest(void) {
             float elev = baseH + r * rowElev;
 
             for (int s = 1; s <= seatsPerRow; s++) {
+                if (s % 20 == 0) continue; // 20-Seat Gangway Aisle Gap
                 if (g_manifestCount >= MAX_TOTAL_SEATS) return;
 
                 float fraction = (float)(s - 0.5f) / (float)seatsPerRow;

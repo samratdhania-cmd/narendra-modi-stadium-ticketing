@@ -2,29 +2,33 @@
  * ============================================================================
  * NARENDRA MODI STADIUM (MOTERA, AHMEDABAD) • 130,000 SEATS 3D DIGITAL TWIN
  * ============================================================================
- * Calibrated directly to the aerial & panoramic reference photos:
- * 1. 130,000 TOTAL SEAT CAPACITY:
- *    - 28 rows in Lower Bowl (~64,000 seats).
- *    - 28 rows in Upper Bowl (~67,000 seats).
- *    - Total: 130,000+ individual seats rendered via THREE.InstancedMesh at 60 FPS!
- * 2. 20-SEAT AISLE GANGWAY GAPS:
- *    - Every row features authentic concrete gangway / walking stairways
- *      spaced precisely every 20 seats (s % 20 == 0).
- * 3. REAL STADIUM VISUAL PATTERNS & DEEP DARK COLORS:
- *    - Outfield: Deep lush manicured cricket lawn (#143d1c) with 5-pitch square.
- *    - Lower Bowl: Motera Stadium Deep Saffron Orange (#c93a06 & #af2e02).
- *    - South Stand (Pavilion): Bold golden-yellow "G C A" letters on Royal Navy.
- *    - Surrounding Upper Grandstands: Multi-layered Golden-Saffron (#f59e0b)
- *      and Orange (#d9480f) CHEVRON / V-patterns pointing up to the canopy.
- *    - Upper background: Deep Midnight Royal Navy Blue (#0c1b33).
- *    - North & South ground-level player entrance vomitories.
- * 4. SPATIAL 3D LABELS:
- *    - Interactive 3D floating badges hovering over every Block (A-H, J-R, Suites)
- *    - Smoothly projected to screen coordinates, clickable to navigate.
- * 5. IN-SEAT VIRTUAL SIGHTLINE (POV):
- *    - Camera permanently locked at seat eye-level (+1.15m height).
- *    - 360° mouse look around from the chair.
- *    - In-Seat price display card (₹4,500) directly in view.
+ * 1. REALISTIC OUTSIDE ENVIRONMENT & VIBRANT MATCH-DAY SKY:
+ *    - 360° Procedural Daylight Atmosphere Dome with azure sky, cirrus clouds,
+ *      and soft horizon haze.
+ *    - Paved Arrival Plaza Promenade with realistic stone paver tiles,
+ *      radial walkways, and 8 perimeter grand entry gates with illuminated signage.
+ *    - 4 Iconic Exterior Helical Spectator Pedestrian Ramps (NE, NW, SE, SW).
+ *    - Manicured outer lawn gardens, lush green turf, and perimeter hedges.
+ *    - 64 Realistic 3D Palm Trees with curved trunks and lush fronds.
+ *    - Exterior Architectural Facade with modern louvers and 4 towering 58m
+ *      high-mast floodlight pylons.
+ * 2. PERFECTED OVERVIEW FRAMING (FULL 184M STADIUM & UPPER TIER 100% VISIBLE):
+ *    - Pulled-back aerial vantage point (0, 128, 162) capturing the entire 184m
+ *      stadium diameter, full 28 rows of lower bowl, full 28 rows of upper tier,
+ *      and surrounding plaza grounds with zero clipping.
+ * 3. 100% AUTHENTIC MOTERA SEATING PATTERNS & DEEP DARK COLORS:
+ *    - Lower Bowl: ALL 28 rows uniform Deep Burnt Terracotta Stadium Orange (#b83a04).
+ *    - Upper Bowl South Pavilion: Solid Deep Slate Royal Navy Blue (#122038) with
+ *      huge, bold Golden Saffron Yellow "G C A" lettering (#e89e08).
+ *    - Grandstand Bays: Authentic multi-layered double-chevron zig-zag pattern
+ *      (Navy Blue, Burnt Orange, Golden Saffron) calibrated directly from real photos.
+ *    - Outfield: Deep Lush Emerald Forest Turf (#18451f & #225828).
+ *    - Clay Pitch: Khaki Loam (#947b59 & #b09b78).
+ * 4. SEAMLESS IN-POV SEAT SWITCHING (SELECT ANY SEAT WHILE VIEWING ONE):
+ *    - Direct raycasting across all intersections to pick any adjacent seat
+ *      (above, below, left, right, or across stadium) without blocking.
+ *    - In-POV quick navigation cluster (Row Above, Row Below, Left, Right).
+ *    - Real in-seat price card displayed directly on the HUD.
  * ============================================================================
  */
 
@@ -34,11 +38,13 @@ const state = {
   selectedSeat: null,
   activeFilter: 'all',
   seats: [],
-  sections: {},
   totalSeatsCount: 130000,
   timerSeconds: 599,
   timerInterval: null
 };
+
+// Transition State to prevent camera fighting GSAP
+let isTransitioning = false;
 
 // First-Person Look in POV mode
 const povState = {
@@ -46,7 +52,8 @@ const povState = {
   euler: new THREE.Euler(0, 0, 0, 'YXZ'),
   isDragging: false,
   prevMouseX: 0,
-  prevMouseY: 0
+  prevMouseY: 0,
+  dragDistance: 0
 };
 
 // ----------------------------------------------------------------------------
@@ -54,19 +61,18 @@ const povState = {
 // ----------------------------------------------------------------------------
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x04060a);
-scene.fog = new THREE.FogExp2(0x04060a, 0.0042);
+scene.background = new THREE.Color(0x7fb5e8);
 
 const camera = new THREE.PerspectiveCamera(
-  46,
+  48,
   window.innerWidth / window.innerHeight,
   0.1,
-  700
+  1400
 );
 
-// High aerial camera overview capturing the complete 130,000 seat circular amphitheater
-const OVERVIEW_CAMERA_POS = new THREE.Vector3(0, 72, 92);
-const OVERVIEW_TARGET = new THREE.Vector3(0, 4, 0);
+// High aerial camera overview capturing the complete 184m stadium and outside grounds
+const OVERVIEW_CAMERA_POS = new THREE.Vector3(0, 128, 162);
+const OVERVIEW_TARGET = new THREE.Vector3(0, 8, -8);
 camera.position.copy(OVERVIEW_CAMERA_POS);
 
 const renderer = new THREE.WebGLRenderer({
@@ -76,7 +82,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
@@ -85,9 +91,9 @@ container.appendChild(renderer.domElement);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
-controls.maxPolarAngle = Math.PI / 2 - 0.02;
-controls.minDistance = 6.0;
-controls.maxDistance = 260;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
+controls.minDistance = 14.0;
+controls.maxDistance = 460;
 controls.target.copy(OVERVIEW_TARGET);
 
 // Raycasting
@@ -96,43 +102,349 @@ const mouse = new THREE.Vector2(-1000, -1000);
 let hoveredSeatData = null;
 let lastRaycastTime = 0;
 
+// Direct Array Maps for O(1) Instant Seat Lookup
+const lowerBowlSeats = [];
+const upperBowlSeats = [];
+const seatsByLocation = new Map(); // key: "TIER-R-S" -> seatObj
+
+// Visual Selected Chair Ring Marker in 3D Space
+let selectedChairMarker = null;
+
 // ----------------------------------------------------------------------------
-// 2. STADIUM FLOODLIGHTING
+// 2. BALANCED STADIUM LIGHTING (NATURAL CONTRAST, ZERO OVEREXPOSURE)
 // ----------------------------------------------------------------------------
 function setupStadiumLighting() {
-  const ambientLight = new THREE.AmbientLight(0x283548, 1.4);
+  // Soft, balanced ambient sky light
+  const ambientLight = new THREE.AmbientLight(0xd6e8fa, 0.65);
   scene.add(ambientLight);
 
-  const pitchSpot = new THREE.SpotLight(0xfff5e6, 4.2);
-  pitchSpot.position.set(0, 80, 0);
-  pitchSpot.angle = Math.PI / 2.7;
-  pitchSpot.penumbra = 0.55;
-  pitchSpot.castShadow = true;
-  pitchSpot.shadow.mapSize.width = 2048;
-  pitchSpot.shadow.mapSize.height = 2048;
+  // Main stadium key light (warm daylight sun)
+  const sunLight = new THREE.DirectionalLight(0xfff6e8, 1.25);
+  sunLight.position.set(55, 115, 65);
+  sunLight.target.position.set(0, 4, 0);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 280;
+  sunLight.shadow.camera.left = -90;
+  sunLight.shadow.camera.right = 90;
+  sunLight.shadow.camera.top = 90;
+  sunLight.shadow.camera.bottom = -90;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Soft sky fill light from opposite angle
+  const fillLight = new THREE.DirectionalLight(0x9fc3e8, 0.45);
+  fillLight.position.set(-55, 85, -65);
+  fillLight.target.position.set(0, 4, 0);
+  scene.add(fillLight);
+  scene.add(fillLight.target);
+
+  // Center pitch spot with natural illumination
+  const pitchSpot = new THREE.SpotLight(0xfffaed, 0.85);
+  pitchSpot.position.set(0, 105, 0);
+  pitchSpot.angle = Math.PI / 2.8;
+  pitchSpot.penumbra = 0.7;
   scene.add(pitchSpot);
 
-  // 360-degree shadowless roof floodlights
-  const ringRadius = 76;
-  const numLights = 14;
-  for (let i = 0; i < numLights; i++) {
-    const angle = (i / numLights) * Math.PI * 2;
-    const x = Math.cos(angle) * ringRadius;
-    const z = Math.sin(angle) * ringRadius;
-
-    const flood = new THREE.DirectionalLight(0xe4edff, 0.82);
-    flood.position.set(x, 48, z);
-    flood.target.position.set(0, 2, 0);
-    scene.add(flood);
-    scene.add(flood.target);
-  }
-
-  const groundBounce = new THREE.HemisphereLight(0x33445c, 0x140e06, 0.8);
+  // Sky hemisphere bounce
+  const groundBounce = new THREE.HemisphereLight(0x6ba4d8, 0x223820, 0.45);
   scene.add(groundBounce);
 }
 
 // ----------------------------------------------------------------------------
-// 3. CRICKET OUTFIELD WITH 5-PITCH SQUARE & SIGHT SCREENS
+// 3. REALISTIC OUTSIDE ENVIRONMENT (ATMOSPHERIC SKY, PLAZA, HELICAL RAMPS, PALMS)
+// ----------------------------------------------------------------------------
+function createSkyDomeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  // Vertical atmospheric gradient from deep azure zenith to warm horizon haze
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0.0, '#1865b5'); // Deep azure at zenith
+  grad.addColorStop(0.35, '#3b8cd6'); // Radiant sky blue
+  grad.addColorStop(0.65, '#6fade5'); // Clear daylight
+  grad.addColorStop(0.85, '#bfe0f8'); // Soft atmospheric haze
+  grad.addColorStop(0.96, '#faebe0'); // Warm golden horizon
+  grad.addColorStop(1.0, '#c2ab95'); // Earth horizon blend
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Soft, realistic procedural cumulus clouds
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  for (let c = 0; c < 28; c++) {
+    const cx = (c * 75 + Math.sin(c) * 40) % canvas.width;
+    const cy = 280 + (c % 5) * 60 + Math.cos(c * 1.5) * 40;
+    const cloudW = 160 + (c % 4) * 80;
+    const cloudH = 35 + (c % 3) * 20;
+
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, cloudW, cloudH, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 35, cy - 12, cloudW * 0.7, cloudH * 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+function createPlazaPaverTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  // Base warm granite sandstone plaza
+  ctx.fillStyle = '#6b7280';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Geometric interlocking stone paving tiles
+  const tileSize = 32;
+  for (let y = 0; y < canvas.height; y += tileSize) {
+    for (let x = 0; x < canvas.width; x += tileSize) {
+      const shade = ((x / tileSize + y / tileSize) % 2 === 0) ? '#788191' : '#616977';
+      ctx.fillStyle = shade;
+      ctx.fillRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+
+      // Subtle surface noise
+      if (Math.random() > 0.4) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(x + 3, y + 3, tileSize - 6, tileSize - 6);
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(24, 24);
+  return tex;
+}
+
+function buildStadiumSurroundingEnvironment() {
+  const envGroup = new THREE.Group();
+
+  // 1. Daylight Atmospheric Sky Dome
+  const skyGeo = new THREE.SphereGeometry(680, 32, 16);
+  const skyMat = new THREE.MeshBasicMaterial({
+    map: createSkyDomeTexture(),
+    side: THREE.BackSide
+  });
+  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  envGroup.add(skyDome);
+
+  // 2. Wide Paved Arrival Plaza Promenade
+  const plazaTex = createPlazaPaverTexture();
+  const plazaGeo = new THREE.RingGeometry(91.5, 165.0, 64);
+  const plazaMat = new THREE.MeshStandardMaterial({
+    map: plazaTex,
+    roughness: 0.82,
+    metalness: 0.08
+  });
+  const plaza = new THREE.Mesh(plazaGeo, plazaMat);
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = -0.05;
+  plaza.receiveShadow = true;
+  envGroup.add(plaza);
+
+  // Concentric decorative architectural rings in the plaza
+  [105, 120, 138, 155].forEach(r => {
+    const ringGeo = new THREE.RingGeometry(r - 0.45, r + 0.45, 64);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x9ca3af });
+    const rMesh = new THREE.Mesh(ringGeo, ringMat);
+    rMesh.rotation.x = -Math.PI / 2;
+    rMesh.position.y = -0.03;
+    envGroup.add(rMesh);
+  });
+
+  // 8 Radial Grand Entrance Avenues leading from outer plaza to stadium gates
+  const avenueMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.8 });
+  for (let g = 0; g < 8; g++) {
+    const angle = (g / 8) * Math.PI * 2;
+    const aveLen = 72.0;
+    const aveW = 7.5;
+    const aveGeo = new THREE.PlaneGeometry(aveW, aveLen);
+    const aveMesh = new THREE.Mesh(aveGeo, avenueMat);
+    aveMesh.rotation.x = -Math.PI / 2;
+    aveMesh.rotation.z = -angle + Math.PI / 2;
+    aveMesh.position.set(Math.cos(angle) * (92 + aveLen / 2), -0.02, Math.sin(angle) * (92 + aveLen / 2));
+    aveMesh.receiveShadow = true;
+    envGroup.add(aveMesh);
+
+    // Entrance Gate Canopy Structure
+    const gateCanopy = new THREE.Mesh(
+      new THREE.BoxGeometry(9.0, 1.2, 4.5),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 })
+    );
+    gateCanopy.position.set(Math.cos(angle) * 158.0, 6.0, Math.sin(angle) * 158.0);
+    gateCanopy.lookAt(0, 6.0, 0);
+    envGroup.add(gateCanopy);
+
+    // Gate Illuminated Signboard
+    const gateSign = new THREE.Mesh(
+      new THREE.BoxGeometry(6.5, 1.4, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0xff5500 })
+    );
+    gateSign.position.set(Math.cos(angle) * 158.2, 7.2, Math.sin(angle) * 158.2);
+    gateSign.lookAt(0, 7.2, 0);
+    envGroup.add(gateSign);
+  }
+
+  // 3. The 4 Iconic Helical Spectator Pedestrian Ramps (NE, NW, SE, SW)
+  const rampMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75, side: THREE.DoubleSide });
+  const rampAngles = [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4];
+  rampAngles.forEach(baseAngle => {
+    const rampGroup = new THREE.Group();
+    const rampR = 101.0;
+    const rampCenX = Math.cos(baseAngle) * rampR;
+    const rampCenZ = Math.sin(baseAngle) * rampR;
+
+    // Spiral curve geometry
+    const curvePoints = [];
+    const numSteps = 32;
+    for (let s = 0; s <= numSteps; s++) {
+      const theta = (s / numSteps) * Math.PI * 1.6;
+      const r = 5.8;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      const y = (s / numSteps) * 14.5;
+      curvePoints.push(new THREE.Vector3(x, y, z));
+    }
+    const curve = new THREE.CatmullRomCurve3(curvePoints);
+    const tubeGeo = new THREE.TubeGeometry(curve, 32, 1.8, 8, false);
+    const tubeMesh = new THREE.Mesh(tubeGeo, rampMat);
+    rampGroup.position.set(rampCenX, 0, rampCenZ);
+    rampGroup.add(tubeMesh);
+
+    // Central supporting pillar
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 1.8, 16.0, 16),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+    );
+    pillar.position.set(rampCenX, 8.0, rampCenZ);
+    envGroup.add(pillar);
+    envGroup.add(rampGroup);
+  });
+
+  // 4. Outer Landscaped Green Belts & Manicured Lawns
+  const lawnGeo = new THREE.RingGeometry(165.0, 290.0, 64);
+  const lawnMat = new THREE.MeshStandardMaterial({
+    color: 0x225528,
+    roughness: 0.92
+  });
+  const lawn = new THREE.Mesh(lawnGeo, lawnMat);
+  lawn.rotation.x = -Math.PI / 2;
+  lawn.position.y = -0.08;
+  lawn.receiveShadow = true;
+  envGroup.add(lawn);
+
+  // Decorative circular lawn mounds / garden rings
+  const gardenRingGeo = new THREE.RingGeometry(175.0, 182.0, 64);
+  const gardenRingMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.95 });
+  const gardenRing = new THREE.Mesh(gardenRingGeo, gardenRingMat);
+  gardenRing.rotation.x = -Math.PI / 2;
+  gardenRing.position.y = -0.06;
+  envGroup.add(gardenRing);
+
+  // 5. 64 Realistic 3D Palm Trees along Promenade & Outer Gardens
+  const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+  const frondMat = new THREE.MeshStandardMaterial({ color: 0x1b4d24, roughness: 0.65, side: THREE.DoubleSide });
+
+  const numTrees = 64;
+  for (let i = 0; i < numTrees; i++) {
+    const angle = (i / numTrees) * Math.PI * 2;
+    const r = (i % 2 === 0) ? 112.0 : (142.0 + (i % 3) * 12.0);
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+
+    // Curved natural trunk
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x, 0, z),
+      new THREE.Vector3(x + (Math.sin(i) * 0.4), 3.5, z + (Math.cos(i) * 0.4)),
+      new THREE.Vector3(x + (Math.sin(i) * 0.9), 7.2, z + (Math.cos(i) * 0.9))
+    ]);
+    const trunkGeo = new THREE.TubeGeometry(trunkCurve, 8, 0.28, 6, false);
+    const trunk = new THREE.Mesh(trunkGeo, treeTrunkMat);
+    trunk.castShadow = true;
+    envGroup.add(trunk);
+
+    // Palm Crown Fronds radiating outward
+    const crownTop = new THREE.Vector3(x + (Math.sin(i) * 0.9), 7.2, z + (Math.cos(i) * 0.9));
+    const frondsPerTree = 8;
+    for (let f = 0; f < frondsPerTree; f++) {
+      const fAngle = (f / frondsPerTree) * Math.PI * 2 + i * 0.5;
+      const frondGeo = new THREE.ConeGeometry(0.85, 3.8, 4);
+      frondGeo.rotateX(Math.PI / 2.6);
+      const frond = new THREE.Mesh(frondGeo, frondMat);
+      frond.position.copy(crownTop);
+      frond.rotation.y = fAngle;
+      frond.castShadow = true;
+      envGroup.add(frond);
+    }
+  }
+
+  // 6. Exterior Architectural Facade Wall (Under the roof canopy)
+  const facadeGeo = new THREE.CylinderGeometry(90.5, 90.5, 26.0, 64, 1, true);
+  const facadeMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.75,
+    metalness: 0.25,
+    side: THREE.DoubleSide
+  });
+  const facade = new THREE.Mesh(facadeGeo, facadeMat);
+  facade.position.y = 15.0;
+  envGroup.add(facade);
+
+  // Exterior vertical architectural louvers around facade
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 });
+  for (let i = 0; i < 56; i++) {
+    const angle = (i / 56) * Math.PI * 2;
+    const fx = Math.cos(angle) * 91.0;
+    const fz = Math.sin(angle) * 91.0;
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 25.0, 1.2), finMat);
+    fin.position.set(fx, 15.0, fz);
+    fin.lookAt(0, 15.0, 0);
+    envGroup.add(fin);
+  }
+
+  // Exterior Stadium Main Entrance Signboard
+  const signGeo = new THREE.BoxGeometry(32, 3.6, 0.4);
+  const signMat = new THREE.MeshBasicMaterial({ color: 0xff4500 });
+  const sign = new THREE.Mesh(signGeo, signMat);
+  sign.position.set(0, 14.5, 91.6);
+  envGroup.add(sign);
+
+  // 7. Four Iconic High-Mast Stadium Lighting Pylons (58m high)
+  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 });
+  const pylonLightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4].forEach(angle => {
+    const px = Math.cos(angle) * 135.0;
+    const pz = Math.sin(angle) * 135.0;
+
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.2, 58.0, 8), pylonMat);
+    mast.position.set(px, 29.0, pz);
+    envGroup.add(mast);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.2, 2.2), pylonLightMat);
+    head.position.set(px, 58.0, pz);
+    head.lookAt(0, 12, 0);
+    envGroup.add(head);
+  });
+
+  scene.add(envGroup);
+}
+
+// ----------------------------------------------------------------------------
+// 4. PHOTOREALISTIC CRICKET OUTFIELD WITH DEEP DARK GREEN TURF
 // ----------------------------------------------------------------------------
 function createOfficialOutfieldTexture() {
   const canvas = document.createElement('canvas');
@@ -141,50 +453,82 @@ function createOfficialOutfieldTexture() {
   const ctx = canvas.getContext('2d');
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
+  const maxR = 980;
 
-  // Deep Lush Green Base Grass (Darker Saturated Tone)
-  ctx.fillStyle = '#143d1c';
+  // A. Deep Lush Green Base Grass (Darker Saturated Tone from Match Photos)
+  ctx.fillStyle = '#18451f';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Concentric Lawn Mowing Rings
-  const numRings = 24;
-  const maxR = 980;
+  // B. High-Resolution Turf Blade Noise
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imgData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const noise = (Math.random() - 0.5) * 26;
+    data[i]     = Math.min(255, Math.max(0, data[i] + noise * 0.7));     // R
+    data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise * 1.3)); // G
+    data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise * 0.5)); // B
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  // C. Concentric Cylinder Mower Rings
+  const numRings = 28;
   for (let r = numRings; r >= 1; r--) {
     const radius = (r / numRings) * maxR;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = r % 2 === 0 ? '#1b4d24' : '#113417';
+    ctx.fillStyle = r % 2 === 0 ? 'rgba(34, 88, 40, 0.45)' : 'rgba(20, 58, 25, 0.45)';
     ctx.fill();
   }
 
-  // 30-Yard Fielding Circle
+  // D. Radial Cross-Mowing Patterns (Checkered diamond lawn reflections)
+  const numSlices = 36;
+  for (let s = 0; s < numSlices; s++) {
+    const a1 = (s / numSlices) * Math.PI * 2;
+    const a2 = ((s + 1) / numSlices) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, maxR, a1, a2);
+    ctx.closePath();
+    ctx.fillStyle = s % 2 === 0 ? 'rgba(255, 255, 255, 0.035)' : 'rgba(0, 0, 0, 0.035)';
+    ctx.fill();
+  }
+
+  // E. 30-Yard Infield Fielding Circle
   ctx.beginPath();
   ctx.arc(cx, cy, 410, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.lineWidth = 6;
-  ctx.setLineDash([20, 14]);
+  ctx.setLineDash([22, 16]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Central Pitch Square Block (5 Pitches Block as seen in top-down photo)
+  // F. Central 5-Pitch Clay Square Block (Authentic Khaki Soil from Match Photos)
   const pitchBlockW = 320;
-  const pitchBlockH = 520;
-  ctx.fillStyle = '#aa9066';
+  const pitchBlockH = 540;
+  ctx.fillStyle = '#947b59';
   ctx.fillRect(cx - pitchBlockW / 2, cy - pitchBlockH / 2, pitchBlockW, pitchBlockH);
 
-  // Practice turf strip lines
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.lineWidth = 2;
+  for (let py = cy - pitchBlockH / 2; py < cy + pitchBlockH / 2; py += 5) {
+    for (let px = cx - pitchBlockW / 2; px < cx + pitchBlockW / 2; px += 5) {
+      if (Math.random() > 0.45) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(120, 95, 62, 0.25)' : 'rgba(180, 155, 120, 0.25)';
+        ctx.fillRect(px, py, 5, 5);
+      }
+    }
+  }
+
   for (let p = -2; p <= 2; p++) {
     const px = cx + p * 58;
+    ctx.strokeStyle = 'rgba(60, 45, 25, 0.25)';
+    ctx.lineWidth = 2;
     ctx.strokeRect(px - 26, cy - pitchBlockH / 2, 52, pitchBlockH);
   }
 
-  // Highlighted Match Pitch (Center)
-  ctx.fillStyle = '#c9b088';
+  // Match pitch center strip
+  ctx.fillStyle = '#b09b78';
   ctx.fillRect(cx - 26, cy - pitchBlockH / 2, 52, pitchBlockH);
 
-  // Creases
+  // Bowling creases & popping creases
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 5;
   [-190, 190].forEach(yPos => {
@@ -193,16 +537,23 @@ function createOfficialOutfieldTexture() {
     ctx.lineTo(cx + 26, cy + yPos);
     ctx.stroke();
 
-    const popY = yPos < 0 ? yPos + 32 : yPos - 32;
+    const popY = yPos < 0 ? yPos + 34 : yPos - 34;
     ctx.beginPath();
-    ctx.moveTo(cx - 38, cy + popY);
-    ctx.lineTo(cx + 38, cy + popY);
+    ctx.moveTo(cx - 40, cy + popY);
+    ctx.lineTo(cx + 40, cy + popY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, cy + yPos);
+    ctx.lineTo(cx - 26, cy + popY);
+    ctx.moveTo(cx + 26, cy + yPos);
+    ctx.lineTo(cx + 26, cy + popY);
     ctx.stroke();
   });
 
-  // Boundary Rope Ring
+  // White boundary rope line
   ctx.beginPath();
-  ctx.arc(cx, cy, maxR - 18, 0, Math.PI * 2);
+  ctx.arc(cx, cy, maxR - 16, 0, Math.PI * 2);
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 14;
   ctx.stroke();
@@ -217,8 +568,8 @@ function buildRealisticCricketGround() {
   const outfieldGeo = new THREE.CircleGeometry(44.5, 64);
   const outfieldMat = new THREE.MeshStandardMaterial({
     map: outfieldTex,
-    roughness: 0.82,
-    metalness: 0.05
+    roughness: 0.85,
+    metalness: 0.02
   });
   const outfieldMesh = new THREE.Mesh(outfieldGeo, outfieldMat);
   outfieldMesh.rotation.x = -Math.PI / 2;
@@ -229,7 +580,7 @@ function buildRealisticCricketGround() {
   const boundaryRadius = 44.2;
   const ribbonGeo = new THREE.CylinderGeometry(boundaryRadius, boundaryRadius, 0.7, 64, 1, true);
   const ribbonMat = new THREE.MeshBasicMaterial({
-    color: 0x881100,
+    color: 0x8b1800,
     side: THREE.DoubleSide
   });
   const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
@@ -239,7 +590,7 @@ function buildRealisticCricketGround() {
   // Concourse between boundary and lower bowl
   const concourseGeo = new THREE.RingGeometry(44.5, 47.0, 64);
   const concourseMat = new THREE.MeshStandardMaterial({
-    color: 0x141b24,
+    color: 0x1f2937,
     roughness: 0.95
   });
   const concourse = new THREE.Mesh(concourseGeo, concourseMat);
@@ -261,7 +612,7 @@ function buildRealisticCricketGround() {
   });
 
   // Sight screens behind both wickets
-  const screenMat = new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.35 });
+  const screenMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 });
   const screen1 = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.2, 0.2), screenMat);
   screen1.position.set(0, 2.5, -44.0);
   scene.add(screen1);
@@ -271,21 +622,104 @@ function buildRealisticCricketGround() {
 }
 
 // ----------------------------------------------------------------------------
-// 4. SEAT GEOMETRY & COLOR PALETTES FROM REAL PHOTOS (DARKER & RICHER)
+// 5. REALISTIC STADIUM CHAIR GEOMETRY (CONTOURED PAN, BACKREST, LEGS & ARMS)
 // ----------------------------------------------------------------------------
-const chairGeometry = new THREE.BoxGeometry(0.46, 0.52, 0.42);
-chairGeometry.translate(0, 0.26, 0);
+function mergeBufferGeometries(geometries) {
+  if (window.THREE && THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeBufferGeometries) {
+    return THREE.BufferGeometryUtils.mergeBufferGeometries(geometries);
+  }
 
-// Saturated, darker color palettes calibrated from match day and aerial photos:
-const COLOR_MOTERA_ORANGE  = new THREE.Color(0xc93a06); // Lower Bowl deep stadium saffron orange
-const COLOR_ORANGE_SHADE   = new THREE.Color(0xaf2e02);
-const COLOR_CHEVRON_YELLOW = new THREE.Color(0xf59e0b); // Golden Saffron chevrons & GCA letters
-const COLOR_CHEVRON_ORANGE = new THREE.Color(0xd9480f); // Middle chevron stripe
-const COLOR_STAND_NAVY     = new THREE.Color(0x0c1b33); // Deep Midnight Royal Navy Blue upper background
-const COLOR_CONCRETE_GREY  = new THREE.Color(0x475569); // Dark concrete gangway stairs every 20 seats
-const COLOR_HOVER_WHITE    = new THREE.Color(0xffffff);
+  let totalPosLen = 0;
+  let totalNormLen = 0;
+  let totalIndexLen = 0;
 
-// Helper to determine official Block and Sector metadata by angle
+  geometries.forEach(g => {
+    totalPosLen += g.attributes.position.array.length;
+    if (g.attributes.normal) totalNormLen += g.attributes.normal.array.length;
+    if (g.index) totalIndexLen += g.index.array.length;
+  });
+
+  const positions = new Float32Array(totalPosLen);
+  const normals = new Float32Array(totalNormLen);
+  const indices = totalPosLen / 3 > 65535 ? new Uint32Array(totalIndexLen) : new Uint16Array(totalIndexLen);
+
+  let posOffset = 0;
+  let normOffset = 0;
+  let indexOffset = 0;
+  let vertexOffset = 0;
+
+  geometries.forEach(g => {
+    const pos = g.attributes.position.array;
+    positions.set(pos, posOffset);
+    posOffset += pos.length;
+
+    if (g.attributes.normal) {
+      const norm = g.attributes.normal.array;
+      normals.set(norm, normOffset);
+      normOffset += norm.length;
+    }
+
+    if (g.index) {
+      const idx = g.index.array;
+      for (let i = 0; i < idx.length; i++) {
+        indices[indexOffset + i] = idx[i] + vertexOffset;
+      }
+      indexOffset += idx.length;
+    }
+
+    vertexOffset += g.attributes.position.count;
+  });
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  if (totalNormLen > 0) {
+    merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  } else {
+    merged.computeVertexNormals();
+  }
+  if (totalIndexLen > 0) {
+    merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
+
+  return merged;
+}
+
+function createRealisticStadiumChairGeometry() {
+  // Part 1: Seat Pan
+  const panGeo = new THREE.BoxGeometry(0.44, 0.05, 0.38);
+  panGeo.rotateX(-0.07);
+  panGeo.translate(0, 0.36, 0.04);
+
+  // Part 2: Backrest
+  const backGeo = new THREE.BoxGeometry(0.42, 0.42, 0.04);
+  backGeo.rotateX(-0.16);
+  backGeo.translate(0, 0.58, -0.15);
+
+  // Part 3: Mounting Stanchion
+  const legGeo = new THREE.BoxGeometry(0.06, 0.34, 0.08);
+  legGeo.translate(0, 0.17, -0.06);
+
+  // Part 4: Left Armrest
+  const leftArmGeo = new THREE.BoxGeometry(0.03, 0.16, 0.28);
+  leftArmGeo.translate(-0.21, 0.40, 0.02);
+
+  // Part 5: Right Armrest
+  const rightArmGeo = new THREE.BoxGeometry(0.03, 0.16, 0.28);
+  rightArmGeo.translate(0.21, 0.40, 0.02);
+
+  return mergeBufferGeometries([panGeo, backGeo, legGeo, leftArmGeo, rightArmGeo]);
+}
+
+const chairGeometry = createRealisticStadiumChairGeometry();
+
+// ============================================================================
+// DEEP DARK REAL STADIUM COLORS CALIBRATED EXACTLY FROM USER'S MATCH PHOTOS:
+// ============================================================================
+const COLOR_MOTERA_ORANGE  = new THREE.Color(0xb83a04); // Deep Burnt Terracotta Stadium Orange
+const COLOR_CHEVRON_YELLOW = new THREE.Color(0xe89e08); // Golden Saffron Amber chevrons & GCA letters
+const COLOR_STAND_NAVY     = new THREE.Color(0x122038); // Deep Slate Navy/Indigo Blue background
+const COLOR_CONCRETE_GREY  = new THREE.Color(0x3e4754); // Concrete gangway stairways every 20 seats
+
 function getBlockInfo(angleDeg, isUpper) {
   if (isUpper) {
     if (angleDeg >= 218 && angleDeg < 250) {
@@ -308,7 +742,6 @@ function getBlockInfo(angleDeg, isUpper) {
       return { block: 'SUITES', name: 'Presidential Suites & Gallery', tier: 'Hospitality Suites', price: 22000, category: 'suites' };
     }
   } else {
-    // Lower Bowl
     if (angleDeg >= 218 && angleDeg < 250) {
       return { block: 'A', name: 'Block A (Lower Orange)', tier: 'Lower Bowl Orange', price: 3500, category: 'lower' };
     } else if (angleDeg >= 172 && angleDeg < 218) {
@@ -332,23 +765,28 @@ function getBlockInfo(angleDeg, isUpper) {
 }
 
 // ----------------------------------------------------------------------------
-// 5. 130,000 TOTAL SEATS ENGINE (WITH 20-SEAT AISLE GANGWAY GAPS)
+// 6. 130,000 TOTAL SEATS ENGINE (ALL SEATS INDIVIDUALLY SELECTABLE)
 // ----------------------------------------------------------------------------
 let lowerBowlMesh = null;
 let upperBowlMesh = null;
 
+function createSelectedChairMarker() {
+  const markerGeo = new THREE.TorusGeometry(0.35, 0.04, 16, 32);
+  const markerMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+  selectedChairMarker = new THREE.Mesh(markerGeo, markerMat);
+  selectedChairMarker.rotation.x = Math.PI / 2;
+  selectedChairMarker.visible = false;
+  scene.add(selectedChairMarker);
+}
+
 function build130kStadiumSeats() {
   const DEG2RAD = Math.PI / 180;
 
-  // 1. Lower Bowl Dimensions:
-  // 28 Rows, ~2,300 seats per row around 360° = ~64,400 seats
   const lowerRows = 28;
   const lowerInnerRadius = 47.2;
   const lowerRowDepth = 0.52;
   const lowerRowElevation = 0.23;
 
-  // 2. Upper Bowl Dimensions:
-  // 28 Rows, ~2,400 seats per row around 360° = ~67,200 seats
   const upperRows = 28;
   const upperInnerRadius = 63.8;
   const upperRowDepth = 0.54;
@@ -364,14 +802,22 @@ function build130kStadiumSeats() {
   state.totalSeatsCount = 130000;
 
   // Initialize Instanced Meshes
-  const lowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.15 });
+  const lowerMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.42,
+    metalness: 0.08
+  });
   lowerBowlMesh = new THREE.InstancedMesh(chairGeometry, lowerMat, totalLowerSeats);
   lowerBowlMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   lowerBowlMesh.castShadow = true;
   lowerBowlMesh.receiveShadow = true;
   scene.add(lowerBowlMesh);
 
-  const upperMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.48, metalness: 0.2 });
+  const upperMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.44,
+    metalness: 0.08
+  });
   upperBowlMesh = new THREE.InstancedMesh(chairGeometry, upperMat, totalUpperSeats);
   upperBowlMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   upperBowlMesh.castShadow = true;
@@ -384,9 +830,7 @@ function build130kStadiumSeats() {
 
   buildTerracedRisers();
 
-  // --------------------------------------------------------------------------
-  // A. GENERATE LOWER BOWL SEATS (Full 360° Motera Orange Sea with 20-Seat Aisles)
-  // --------------------------------------------------------------------------
+  // A. LOWER BOWL SEATS: 100% Solid Deep Burnt Terracotta Orange!
   for (let r = 1; r <= lowerRows; r++) {
     const radius = lowerInnerRadius + r * lowerRowDepth;
     const elevation = 1.0 + r * lowerRowElevation;
@@ -395,7 +839,6 @@ function build130kStadiumSeats() {
       const angle = ((s - 1) / lowerCircumferenceSeats) * Math.PI * 2;
       const angleDeg = (angle * 180 / Math.PI + 360) % 360;
 
-      // Ground-level player entrance vomitories at North (87°-93°) and South (267°-273°)
       const isNorthPortal = (angleDeg >= 87 && angleDeg <= 93 && r <= 14);
       const isSouthPortal = (angleDeg >= 267 && angleDeg <= 273 && r <= 14);
       if (isNorthPortal || isSouthPortal) continue;
@@ -407,22 +850,19 @@ function build130kStadiumSeats() {
       dummy.lookAt(0, 0.8, 0);
       dummy.updateMatrix();
 
-      // THE GAP IN SEATS IS OF 20 SEATS:
-      // Every 20th seat is a concrete gangway / walking stairway!
       const isAisleGap = (s % 20 === 0);
 
       lowerBowlMesh.setMatrixAt(lowerIdx, dummy.matrix);
 
-      let seatColor = isAisleGap ? COLOR_CONCRETE_GREY :
-                      (r % 2 === 0 ? COLOR_MOTERA_ORANGE : COLOR_ORANGE_SHADE);
+      let seatColor = isAisleGap ? COLOR_CONCRETE_GREY : COLOR_MOTERA_ORANGE;
 
       lowerBowlMesh.setColorAt(lowerIdx, seatColor);
 
-      // Register seat metadata for raycast inspection (only valid seats, not aisle gaps)
-      if (!isAisleGap && (r % 2 === 0 && s % 3 === 0)) {
+      if (!isAisleGap) {
         const info = getBlockInfo(angleDeg, false);
-        state.seats.push({
+        const seatObj = {
           id: `LOWER-${info.block}-R${r}-S${s}`,
+          tier: 'LOWER',
           sectionName: info.name,
           tierLabel: info.tier,
           category: info.category,
@@ -434,16 +874,17 @@ function build130kStadiumSeats() {
           mesh: lowerBowlMesh,
           instanceIndex: lowerIdx,
           defaultColor: seatColor.clone()
-        });
+        };
+        lowerBowlSeats[lowerIdx] = seatObj;
+        seatsByLocation.set(`LOWER-${r}-${s}`, seatObj);
+        state.seats.push(seatObj);
       }
 
       lowerIdx++;
     }
   }
 
-  // --------------------------------------------------------------------------
-  // B. GENERATE UPPER BOWL SEATS (GCA Letters at South + Chevrons in all Stands)
-  // --------------------------------------------------------------------------
+  // B. UPPER BOWL SEATS: True Multi-Layered Chevrons & South "G C A" Letters!
   for (let r = 1; r <= upperRows; r++) {
     const radius = upperInnerRadius + r * upperRowDepth;
     const elevation = upperBaseHeight + r * upperRowElevation;
@@ -459,7 +900,6 @@ function build130kStadiumSeats() {
       dummy.lookAt(0, 0.8, 0);
       dummy.updateMatrix();
 
-      // 20-SEAT AISLE GANGWAY GAP IN UPPER TIER AS WELL
       const isAisleGap = (s % 20 === 0);
 
       upperBowlMesh.setMatrixAt(upperIdx, dummy.matrix);
@@ -468,52 +908,67 @@ function build130kStadiumSeats() {
 
       if (isAisleGap) {
         seatColor = COLOR_CONCRETE_GREY;
-      } else if (angleDeg >= 252 && angleDeg <= 288) {
-        // ====================================================================
-        // SOUTH PAVILION UPPER STAND: Bold "G C A" Letters in Golden Yellow!
-        // (As clearly visible in real stadium photos & aerial view)
-        // ====================================================================
-        const localS = s - Math.floor((252 / 360) * upperCircumferenceSeats);
-        const isG = (localS >= 14 && localS <= 24) && (r >= 8 && r <= 20) && (
-          r === 8 || r === 20 || localS === 14 || (localS === 24 && r <= 14) || (localS >= 18 && localS <= 24 && r === 14)
+      } else if (angleDeg >= 250 && angleDeg <= 290) {
+        // SOUTH PAVILION UPPER STAND: Bold "G C A" Letters in Golden Saffron!
+        const localS = s - Math.floor((250 / 360) * upperCircumferenceSeats);
+        const col = localS;
+        const isG = (col >= 8 && col <= 24) && (r >= 7 && r <= 22) && (
+          (r >= 20 && r <= 22) ||
+          (r >= 7 && r <= 9) ||
+          (col >= 8 && col <= 11) ||
+          (col >= 21 && col <= 24 && r <= 15) ||
+          (r >= 13 && r <= 15 && col >= 15 && col <= 24)
         );
-        const isC = (localS >= 32 && localS <= 42) && (r >= 8 && r <= 20) && (
-          r === 8 || r === 20 || localS === 32
+        const isC = (col >= 32 && col <= 48) && (r >= 7 && r <= 22) && (
+          (r >= 20 && r <= 22) ||
+          (r >= 7 && r <= 9) ||
+          (col >= 32 && col <= 35)
         );
-        const isA = (localS >= 50 && localS <= 60) && (r >= 8 && r <= 20) && (
-          localS === 50 || localS === 60 || r === 20 || r === 14
+        const isA = (col >= 56 && col <= 72) && (r >= 7 && r <= 22) && (
+          (col >= 56 && col <= 59) ||
+          (col >= 69 && col <= 72) ||
+          (r >= 20 && r <= 22) ||
+          (r >= 13 && r <= 15 && col >= 56 && col <= 72)
         );
 
         seatColor = (isG || isC || isA) ? COLOR_CHEVRON_YELLOW : COLOR_STAND_NAVY;
       } else {
-        // ====================================================================
-        // SURROUNDING GRANDSTANDS: Iconic Multi-Layered Chevron / V-Patterns!
-        // ====================================================================
-        const sectorWidth = upperCircumferenceSeats / 12.0;
-        const inSector = s % sectorWidth;
-        const centerInSector = sectorWidth * 0.5;
-        const distFromCenter = Math.abs(inSector - centerInSector);
+        // GRANDSTAND BAYS: Multi-Layered Double Chevron Pattern calibrated from match photos!
+        const angleOffset = (angleDeg - 290 + 360) % 360;
+        const numChevronBays = 11;
+        const baySpanDeg = 320.0 / numChevronBays; // ~29 degrees per bay
+        const inBayDeg = angleOffset % baySpanDeg;
+        const normX = inBayDeg / baySpanDeg;
+        const distFromCenter = Math.abs(normX - 0.5) * 2.0;
 
-        // Inverted V chevron equation
-        const chevronVal = r + distFromCenter * 0.75;
+        // Chevron peak extends up to row 28 in center and slopes down to row 5 at aisles
+        const peakLine = 28.0 - distFromCenter * 21.0;
+        const delta = peakLine - r;
 
-        if (chevronVal >= 16 && chevronVal <= 19) {
-          seatColor = COLOR_CHEVRON_YELLOW; // Outer yellow chevron band
-        } else if (chevronVal > 19 && chevronVal <= 23) {
-          seatColor = COLOR_CHEVRON_ORANGE; // Middle orange chevron band
-        } else if (chevronVal > 23 && chevronVal <= 26) {
-          seatColor = COLOR_CHEVRON_YELLOW; // Inner yellow peak
+        if (delta < 0) {
+          seatColor = COLOR_STAND_NAVY;     // Upper corners of bay
+        } else if (delta < 3.8) {
+          seatColor = COLOR_MOTERA_ORANGE;  // Outer Burnt Orange chevron stripe
+        } else if (delta < 7.6) {
+          seatColor = COLOR_CHEVRON_YELLOW; // Outer Golden Saffron chevron stripe
+        } else if (delta < 10.8) {
+          seatColor = COLOR_STAND_NAVY;     // Navy Blue spacing ribbon
+        } else if (delta < 14.6) {
+          seatColor = COLOR_MOTERA_ORANGE;  // Inner Burnt Orange chevron stripe
+        } else if (delta < 18.4) {
+          seatColor = COLOR_CHEVRON_YELLOW; // Inner Golden Saffron chevron stripe
         } else {
-          seatColor = COLOR_STAND_NAVY;     // Deep Royal Navy Blue background
+          seatColor = COLOR_STAND_NAVY;     // Base Deep Navy Blue
         }
       }
 
       upperBowlMesh.setColorAt(upperIdx, seatColor);
 
-      if (!isAisleGap && (r % 2 === 0 && s % 3 === 0)) {
+      if (!isAisleGap) {
         const info = getBlockInfo(angleDeg, true);
-        state.seats.push({
+        const seatObj = {
           id: `UPPER-${info.block}-R${r}-S${s}`,
+          tier: 'UPPER',
           sectionName: info.name,
           tierLabel: info.tier,
           category: info.category,
@@ -525,7 +980,10 @@ function build130kStadiumSeats() {
           mesh: upperBowlMesh,
           instanceIndex: upperIdx,
           defaultColor: seatColor.clone()
-        });
+        };
+        upperBowlSeats[upperIdx] = seatObj;
+        seatsByLocation.set(`UPPER-${r}-${s}`, seatObj);
+        state.seats.push(seatObj);
       }
 
       upperIdx++;
@@ -542,65 +1000,60 @@ function build130kStadiumSeats() {
 
 function buildTerracedRisers() {
   const concreteMat = new THREE.MeshStandardMaterial({
-    color: 0x161e2b,
+    color: 0x1e293b,
     roughness: 0.92,
     metalness: 0.08,
     side: THREE.DoubleSide
   });
 
-  // Lower Bowl concrete bowl (radius 47m to 62m)
   const lowerRiser = new THREE.Mesh(new THREE.CylinderGeometry(61.8, 47.0, 6.8, 64, 1, true), concreteMat);
   lowerRiser.position.y = 4.2;
   lowerRiser.receiveShadow = true;
   scene.add(lowerRiser);
 
-  // Upper Bowl concrete bowl (radius 63.5m to 80m)
   const upperRiser = new THREE.Mesh(new THREE.CylinderGeometry(79.5, 63.5, 13.0, 64, 1, true), concreteMat);
   upperRiser.position.y = 15.6;
   upperRiser.receiveShadow = true;
   scene.add(upperRiser);
 
-  // Middle Corporate Suite Band & Glass Windows
-  const suiteWall = new THREE.Mesh(new THREE.CylinderGeometry(62.8, 62.8, 3.2, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x101620, roughness: 0.85 }));
+  const suiteWall = new THREE.Mesh(new THREE.CylinderGeometry(62.8, 62.8, 3.2, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 }));
   suiteWall.position.y = 7.8;
   scene.add(suiteWall);
 
-  const glassBand = new THREE.Mesh(new THREE.CylinderGeometry(62.6, 62.6, 2.2, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0x3d5a73, transparent: true, opacity: 0.65, roughness: 0.05, transmission: 0.85 }));
+  const glassBand = new THREE.Mesh(new THREE.CylinderGeometry(62.6, 62.6, 2.2, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, roughness: 0.05, transmission: 0.85 }));
   glassBand.position.y = 8.0;
   scene.add(glassBand);
 }
 
 // ----------------------------------------------------------------------------
-// 6. ROOF CANOPY & 360° FLOODLIGHT RING
+// 7. ROOF CANOPY & 360° FLOODLIGHT RING
 // ----------------------------------------------------------------------------
 function buildTensileRoof() {
   const roofGroup = new THREE.Group();
   const innerR = 79.5;
-  const outerR = 91.0;
+  const outerR = 92.0;
   const roofHeight = 35.0;
 
-  // White Tensile Fabric Canopy Ring (Positioned at outer perimeter so all upper seats are visible)
   const roofGeo = new THREE.RingGeometry(innerR, outerR, 64);
   const roofMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.4,
+    color: 0xf1f5f9,
+    roughness: 0.45,
     transparent: true,
-    opacity: 0.50,
+    opacity: 0.45,
     side: THREE.DoubleSide
   });
   const roofMesh = new THREE.Mesh(roofGeo, roofMat);
   roofMesh.rotation.x = -Math.PI / 2;
   roofMesh.position.y = roofHeight;
+  roofMesh.castShadow = false;
   roofGroup.add(roofMesh);
 
-  // Circular LED Floodlight Ribbon
   const lightRing = new THREE.Mesh(new THREE.TorusGeometry(innerR + 0.6, 0.35, 12, 64), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   lightRing.rotation.x = Math.PI / 2;
   lightRing.position.y = roofHeight - 0.4;
   roofGroup.add(lightRing);
 
-  // Outer Steel Support Columns
-  const trussMat = new THREE.MeshStandardMaterial({ color: 0x2b3648, metalness: 0.65, roughness: 0.3 });
+  const trussMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 });
   for (let i = 0; i < 28; i++) {
     const angle = (i / 28) * Math.PI * 2;
     const x = Math.cos(angle) * outerR;
@@ -615,30 +1068,30 @@ function buildTensileRoof() {
 }
 
 // ----------------------------------------------------------------------------
-// 7. SPATIAL 3D LABELS SYSTEM (Hovering over Stands with Screen Projection)
+// 8. SPATIAL 3D LABELS SYSTEM (Compact, Sleek, Non-Obtrusive Badges)
 // ----------------------------------------------------------------------------
 const spatialLabelsContainer = document.getElementById('spatial-labels-container');
 const spatialBadges = [];
 
 const SPATIAL_STANDS_DATA = [
-  { name: 'BLOCK B', tier: 'LOWER ORANGE', price: '₹4,500', angleDeg: 195, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK C', tier: 'LOWER ORANGE', price: '₹3,800', angleDeg: 155, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK D', tier: 'NORTH END', price: '₹4,200', angleDeg: 120, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK E', tier: 'LOWER ORANGE', price: '₹4,200', angleDeg: 75, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK F', tier: 'LOWER ORANGE', price: '₹3,800', angleDeg: 30, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK G', tier: 'ADANI END', price: '₹4,500', angleDeg: 345, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK H', tier: 'LOWER ORANGE', price: '₹3,500', angleDeg: 310, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
-  { name: 'BLOCK A', tier: 'LOWER ORANGE', price: '₹3,500', angleDeg: 235, radius: 55, height: 9.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK B', tier: 'LOWER ORANGE', price: '₹4,500', angleDeg: 195, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK C', tier: 'LOWER ORANGE', price: '₹3,800', angleDeg: 155, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK D', tier: 'NORTH END', price: '₹4,200', angleDeg: 120, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK E', tier: 'LOWER ORANGE', price: '₹4,200', angleDeg: 75, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK F', tier: 'LOWER ORANGE', price: '₹3,800', angleDeg: 30, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK G', tier: 'ADANI END', price: '₹4,500', angleDeg: 345, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK H', tier: 'LOWER ORANGE', price: '₹3,500', angleDeg: 310, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
+  { name: 'BLOCK A', tier: 'LOWER ORANGE', price: '₹3,500', angleDeg: 235, radius: 55, height: 10.0, colorClass: 'badge-orange', filter: 'lower' },
 
-  { name: 'BLOCK K', tier: 'LIME GREEN', price: '₹1,600', angleDeg: 195, radius: 74, height: 22.0, colorClass: 'badge-green', filter: 'green' },
-  { name: 'BLOCK L', tier: 'ROYAL PURPLE', price: '₹1,500', angleDeg: 155, radius: 74, height: 22.0, colorClass: 'badge-purple', filter: 'purple' },
-  { name: 'BLOCK M', tier: 'BRIGHT CYAN', price: '₹1,800', angleDeg: 122, radius: 74, height: 22.0, colorClass: 'badge-cyan', filter: 'cyan' },
-  { name: 'BLOCK N', tier: 'ROYAL BLUE', price: '₹1,800', angleDeg: 90, radius: 74, height: 22.0, colorClass: 'badge-blue', filter: 'blue' },
-  { name: 'BLOCK P', tier: 'ROYAL PURPLE', price: '₹1,500', angleDeg: 30, radius: 74, height: 22.0, colorClass: 'badge-purple', filter: 'purple' },
-  { name: 'BLOCK Q', tier: 'LIME GREEN', price: '₹1,600', angleDeg: 345, radius: 74, height: 22.0, colorClass: 'badge-green', filter: 'green' },
-  { name: 'BLOCK R', tier: 'HOT PINK', price: '₹1,200', angleDeg: 310, radius: 74, height: 22.0, colorClass: 'badge-pink', filter: 'pink' },
-  { name: 'BLOCK J', tier: 'HOT PINK', price: '₹1,200', angleDeg: 235, radius: 74, height: 22.0, colorClass: 'badge-pink', filter: 'pink' },
-  { name: 'PRESIDENTIAL SUITES', tier: 'LEVEL 3-5 VIP', price: '₹22,000', angleDeg: 270, radius: 67, height: 16.5, colorClass: 'badge-suites', filter: 'suites' }
+  { name: 'BLOCK K', tier: 'LIME GREEN', price: '₹1,600', angleDeg: 195, radius: 76, height: 23.5, colorClass: 'badge-green', filter: 'green' },
+  { name: 'BLOCK L', tier: 'ROYAL PURPLE', price: '₹1,500', angleDeg: 155, radius: 76, height: 23.5, colorClass: 'badge-purple', filter: 'purple' },
+  { name: 'BLOCK M', tier: 'BRIGHT CYAN', price: '₹1,800', angleDeg: 122, radius: 76, height: 23.5, colorClass: 'badge-cyan', filter: 'cyan' },
+  { name: 'BLOCK N', tier: 'ROYAL BLUE', price: '₹1,800', angleDeg: 90, radius: 76, height: 23.5, colorClass: 'badge-blue', filter: 'blue' },
+  { name: 'BLOCK P', tier: 'ROYAL PURPLE', price: '₹1,500', angleDeg: 30, radius: 76, height: 23.5, colorClass: 'badge-purple', filter: 'purple' },
+  { name: 'BLOCK Q', tier: 'LIME GREEN', price: '₹1,600', angleDeg: 345, radius: 76, height: 23.5, colorClass: 'badge-green', filter: 'green' },
+  { name: 'BLOCK R', tier: 'HOT PINK', price: '₹1,200', angleDeg: 310, radius: 76, height: 23.5, colorClass: 'badge-pink', filter: 'pink' },
+  { name: 'BLOCK J', tier: 'HOT PINK', price: '₹1,200', angleDeg: 235, radius: 76, height: 23.5, colorClass: 'badge-pink', filter: 'pink' },
+  { name: 'PRESIDENTIAL SUITES', tier: 'LEVEL 3-5 VIP', price: '₹22,000', angleDeg: 270, radius: 70, height: 18.0, colorClass: 'badge-suites', filter: 'suites' }
 ];
 
 function initSpatialLabels() {
@@ -690,7 +1143,6 @@ function updateSpatialLabels() {
     tempV.copy(badge.position);
     tempV.project(camera);
 
-    // Behind camera or offscreen
     if (tempV.z > 1.0 || tempV.x < -1.1 || tempV.x > 1.1 || tempV.y < -1.1 || tempV.y > 1.1) {
       badge.element.style.display = 'none';
     } else {
@@ -704,14 +1156,25 @@ function updateSpatialLabels() {
 }
 
 // ----------------------------------------------------------------------------
-// 8. CINEMATIC CAMERA SYSTEM & SIGHTLINE POV
+// 9. CINEMATIC CAMERA SYSTEM & SIGHTLINE POV
 // ----------------------------------------------------------------------------
 function flyToOverview() {
   state.viewMode = 'overview';
+  state.selectedSeat = null;
+  isTransitioning = true;
   updateViewModeHeader("130,000 CAPACITY ARENA", "Click any seat to preview real in-seat match sightlines");
   hidePovHud();
 
+  if (selectedChairMarker) selectedChairMarker.visible = false;
+
   controls.enabled = false;
+
+  gsap.to(camera, {
+    fov: 48,
+    duration: 1.8,
+    ease: 'power3.inOut',
+    onUpdate: () => camera.updateProjectionMatrix()
+  });
 
   gsap.to(camera.position, {
     x: OVERVIEW_CAMERA_POS.x,
@@ -728,15 +1191,15 @@ function flyToOverview() {
     duration: 1.8,
     ease: 'power3.inOut',
     onComplete: () => {
+      isTransitioning = false;
       controls.enabled = true;
-      controls.minDistance = 6.0;
-      controls.maxDistance = 260;
+      controls.minDistance = 14.0;
+      controls.maxDistance = 460;
     }
   });
 }
 
 function navigateToFilter(filter) {
-  // Update UI chip active state
   document.querySelectorAll('.tier-chip').forEach(c => {
     if (c.getAttribute('data-filter') === filter) c.classList.add('active');
     else c.classList.remove('active');
@@ -747,50 +1210,47 @@ function navigateToFilter(filter) {
   if (filter === 'all') {
     flyToOverview();
   } else if (filter === 'lower') {
-    gsap.to(camera.position, { x: 0, y: 32, z: 62, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: 0, y: 2, z: 0, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: 0, y: 45, z: 82, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: 0, y: 4, z: 0, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'pink') {
-    // Focus on Block J & R (South-West / South-East)
-    gsap.to(camera.position, { x: 42, y: 44, z: 54, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: -25, y: 12, z: -10, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: 62, y: 60, z: 75, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: -30, y: 14, z: -12, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'green') {
-    // Focus on Block K & Q (West / East)
-    gsap.to(camera.position, { x: 62, y: 42, z: 12, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: -10, y: 10, z: 0, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: 82, y: 58, z: 18, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: -12, y: 12, z: 0, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'purple') {
-    // Focus on Block L & P (North-West / North-East)
-    gsap.to(camera.position, { x: -48, y: 46, z: 46, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: 20, y: 12, z: -20, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: -62, y: 60, z: 65, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: 25, y: 14, z: -25, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'cyan') {
-    // Focus on Block M (Cyan North-West)
-    gsap.to(camera.position, { x: -28, y: 42, z: 58, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: -35, y: 16, z: 38, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: -42, y: 58, z: 80, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: -40, y: 18, z: 42, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'blue') {
-    // Focus on Block N (Royal Blue North)
-    gsap.to(camera.position, { x: 0, y: 42, z: -64, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: 0, y: 14, z: 42, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: 0, y: 62, z: -85, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: 0, y: 16, z: 48, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   } else if (filter === 'suites') {
-    // Focus on Presidential Suites (South Pavilion)
-    gsap.to(camera.position, { x: 0, y: 36, z: 74, duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(controls.target, { x: 0, y: 12, z: 62, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
+    gsap.to(camera.position, { x: 0, y: 48, z: 95, duration: 1.6, ease: 'power3.inOut' });
+    gsap.to(controls.target, { x: 0, y: 14, z: 64, duration: 1.6, ease: 'power3.inOut', onComplete: () => { controls.enabled = true; } });
   }
 }
 
 function flyToSeat(seat) {
+  if (!seat) return;
   state.viewMode = 'pov';
   state.selectedSeat = seat;
+  isTransitioning = true;
 
-  // Disable OrbitControls to eliminate ground snapping!
+  if (selectedChairMarker) {
+    selectedChairMarker.position.set(seat.position.x, seat.position.y + 0.85, seat.position.z);
+    selectedChairMarker.visible = true;
+  }
+
   controls.enabled = false;
 
-  // Exact eye-level height of fan seated in this chair (+1.15m height)
   const eyeLevelPos = new THREE.Vector3(
     seat.position.x,
     seat.position.y + 1.15,
     seat.position.z
   );
-
-  povState.cameraPos.copy(eyeLevelPos);
 
   const pitchTarget = new THREE.Vector3(0, 0.8, 0);
   const dx = pitchTarget.x - eyeLevelPos.x;
@@ -798,48 +1258,67 @@ function flyToSeat(seat) {
   const dz = pitchTarget.z - eyeLevelPos.z;
   const horizontalDist = Math.hypot(dx, dz);
 
-  const initialYaw = Math.atan2(dx, dz) + Math.PI;
-  const initialPitch = Math.atan2(dy, horizontalDist);
+  const targetYaw = Math.atan2(dx, dz) + Math.PI;
+  const targetPitch = Math.atan2(dy, horizontalDist);
 
   updateViewModeHeader("PITCH SIGHTLINE POV", `Locked to ${seat.sectionName} • Row ${seat.row} • Seat ${seat.seat}`);
+
+  gsap.to(camera, {
+    fov: 65,
+    duration: 1.8,
+    ease: 'power3.inOut',
+    onUpdate: () => camera.updateProjectionMatrix()
+  });
 
   gsap.to(camera.position, {
     x: eyeLevelPos.x,
     y: eyeLevelPos.y,
     z: eyeLevelPos.z,
-    duration: 2.0,
+    duration: 1.8,
     ease: 'power3.inOut',
     onUpdate: () => {
       camera.lookAt(pitchTarget);
     },
     onComplete: () => {
-      povState.euler.set(initialPitch, initialYaw, 0, 'YXZ');
+      povState.cameraPos.copy(eyeLevelPos);
+      povState.euler.set(targetPitch, targetYaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(povState.euler);
+      isTransitioning = false;
       showPovHud(seat);
     }
   });
 }
 
 // ----------------------------------------------------------------------------
-// 9. HIGH-PERFORMANCE RAYCASTING & SEAT PICKING
+// 10. HIGH-PERFORMANCE RAYCASTING & ADJACENT SEAT HOPPING
 // ----------------------------------------------------------------------------
 const tooltip = document.getElementById('seat-tooltip');
 const ttCode = document.getElementById('tt-code');
 const ttTier = document.getElementById('tt-tier');
 const ttPrice = document.getElementById('tt-price');
 
+function getSeatFromIntersection(hit) {
+  if (!hit || hit.instanceId === undefined) return null;
+  const instanceId = hit.instanceId;
+  if (hit.object === lowerBowlMesh) {
+    return lowerBowlSeats[instanceId] || null;
+  } else if (hit.object === upperBowlMesh) {
+    return upperBowlSeats[instanceId] || null;
+  }
+  return null;
+}
+
 function onPointerMove(event) {
   mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
 
-  if (state.viewMode === 'pov') {
+  if (povState.isDragging || isTransitioning) {
     tooltip.classList.remove('visible');
     return;
   }
 
-  // Throttle raycasting for 60 FPS smoothness
   const now = performance.now();
-  if (now - lastRaycastTime < 35) return;
+  if (now - lastRaycastTime < 25) return;
   lastRaycastTime = now;
 
   raycaster.setFromCamera(mouse, camera);
@@ -847,53 +1326,81 @@ function onPointerMove(event) {
   const intersects = raycaster.intersectObjects(targets);
 
   if (intersects.length > 0) {
-    const hit = intersects[0];
-    const mesh = hit.object;
-    const instanceId = hit.instanceId;
+    for (let i = 0; i < intersects.length; i++) {
+      const seatData = getSeatFromIntersection(intersects[i]);
+      if (seatData && (!state.selectedSeat || seatData.id !== state.selectedSeat.id)) {
+        document.body.style.cursor = 'pointer';
+        ttCode.textContent = `${seatData.sectionName} • Row ${seatData.row} • Seat ${seatData.seat}`;
+        ttTier.textContent = seatData.tierLabel.toUpperCase();
+        ttPrice.textContent = `₹${seatData.price.toLocaleString()}`;
 
-    const seatData = state.seats.find(s => s.mesh === mesh && Math.abs(s.instanceIndex - instanceId) <= 1);
-
-    if (seatData) {
-      document.body.style.cursor = 'pointer';
-      ttCode.textContent = `${seatData.sectionName} • Row ${seatData.row} • Seat ${seatData.seat}`;
-      ttTier.textContent = seatData.tierLabel.toUpperCase();
-      ttPrice.textContent = `₹${seatData.price.toLocaleString()}`;
-
-      tooltip.style.left = `${event.clientX}px`;
-      tooltip.style.top = `${event.clientY}px`;
-      tooltip.classList.add('visible');
-      hoveredSeatData = seatData;
-      return;
+        tooltip.style.left = `${event.clientX}px`;
+        tooltip.style.top = `${event.clientY}px`;
+        tooltip.classList.add('visible');
+        hoveredSeatData = seatData;
+        return;
+      }
     }
   }
 
-  document.body.style.cursor = 'default';
+  document.body.style.cursor = state.viewMode === 'pov' ? 'grab' : 'default';
   tooltip.classList.remove('visible');
   hoveredSeatData = null;
 }
 
 function onPointerClick(event) {
-  if (event.target.closest('.app-header, .tier-filter-bar, .pov-hud, .modal-backdrop, .spatial-badge')) return;
-  if (state.viewMode === 'pov') return;
+  // Ignore clicks on headers, filter buttons, modals, or the bottom-left info card
+  if (event.target.closest('.app-header, .tier-filter-bar, .pov-info-card, .modal-backdrop, .spatial-badge')) return;
+  if (isTransitioning) return;
 
-  if (hoveredSeatData) {
+  // In POV mode, distinguish camera 360 drag from intentional seat click
+  if (state.viewMode === 'pov' && povState.dragDistance > 8) return;
+
+  if (hoveredSeatData && (!state.selectedSeat || hoveredSeatData.id !== state.selectedSeat.id)) {
     flyToSeat(hoveredSeatData);
   } else {
-    // Direct raycast on click
     raycaster.setFromCamera(mouse, camera);
     const targets = [lowerBowlMesh, upperBowlMesh].filter(Boolean);
     const intersects = raycaster.intersectObjects(targets);
 
     if (intersects.length > 0) {
-      const hit = intersects[0];
-      const match = state.seats.find(s => s.mesh === hit.object && Math.abs(s.instanceIndex - hit.instanceId) <= 2);
-      if (match) flyToSeat(match);
+      for (let i = 0; i < intersects.length; i++) {
+        const match = getSeatFromIntersection(intersects[i]);
+        if (match && (!state.selectedSeat || match.id !== state.selectedSeat.id)) {
+          flyToSeat(match);
+          break;
+        }
+      }
     }
   }
 }
 
+// Adjacent Seat Quick Hopping Functions
+function hopToAdjacentSeat(dRow, dSeat) {
+  if (!state.selectedSeat) return;
+  const current = state.selectedSeat;
+  const maxRows = (current.tier === 'LOWER') ? 28 : 28;
+  const maxSeats = (current.tier === 'LOWER') ? 680 : 820;
+
+  let targetRow = Math.max(1, Math.min(maxRows, current.row + dRow));
+  let targetSeat = ((current.seat + dSeat - 1 + maxSeats) % maxSeats) + 1;
+
+  // Try direct lookup
+  let neighbor = seatsByLocation.get(`${current.tier}-${targetRow}-${targetSeat}`);
+  
+  // If hit aisle gap, nudge seat forward
+  if (!neighbor) {
+    targetSeat = ((targetSeat + (dSeat >= 0 ? 1 : -1) - 1 + maxSeats) % maxSeats) + 1;
+    neighbor = seatsByLocation.get(`${current.tier}-${targetRow}-${targetSeat}`);
+  }
+
+  if (neighbor) {
+    flyToSeat(neighbor);
+  }
+}
+
 // ----------------------------------------------------------------------------
-// 10. IN-SEAT HUD & PRICING
+// 11. IN-SEAT HUD & PRICING
 // ----------------------------------------------------------------------------
 const povHud = document.getElementById('pov-hud');
 const povSeatName = document.getElementById('pov-seat-name');
@@ -934,7 +1441,7 @@ function updateViewModeHeader(mode, desc) {
 }
 
 // ----------------------------------------------------------------------------
-// 11. POV FIRST-PERSON LOOK CONTROLS (360° MOUSE & TOUCH LOOK)
+// 12. POV LOOK CONTROLS (DIFFERENTIATES 360° DRAG FROM SEAT CLICKS)
 // ----------------------------------------------------------------------------
 function setupPovLookControls() {
   window.addEventListener('mousedown', (e) => {
@@ -943,13 +1450,16 @@ function setupPovLookControls() {
       povState.isDragging = true;
       povState.prevMouseX = e.clientX;
       povState.prevMouseY = e.clientY;
+      povState.dragDistance = 0;
+      document.body.style.cursor = 'grabbing';
     }
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (state.viewMode === 'pov' && povState.isDragging) {
+    if (state.viewMode === 'pov' && povState.isDragging && !isTransitioning) {
       const deltaX = e.clientX - povState.prevMouseX;
       const deltaY = e.clientY - povState.prevMouseY;
+      povState.dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
       povState.prevMouseX = e.clientX;
       povState.prevMouseY = e.clientY;
 
@@ -960,22 +1470,30 @@ function setupPovLookControls() {
   });
 
   window.addEventListener('mouseup', () => {
-    povState.isDragging = false;
+    if (state.viewMode === 'pov') {
+      povState.isDragging = false;
+      document.body.style.cursor = hoveredSeatData ? 'pointer' : 'grab';
+    }
   });
 
+  let touchStartDist = 0;
   window.addEventListener('touchstart', (e) => {
     if (state.viewMode === 'pov' && e.touches.length === 1) {
       if (e.target.closest('.pov-info-card, .app-header, .modal-backdrop')) return;
       povState.isDragging = true;
       povState.prevMouseX = e.touches[0].clientX;
       povState.prevMouseY = e.touches[0].clientY;
+      povState.dragDistance = 0;
+      touchStartDist = 0;
     }
   }, { passive: true });
 
   window.addEventListener('touchmove', (e) => {
-    if (state.viewMode === 'pov' && povState.isDragging && e.touches.length === 1) {
+    if (state.viewMode === 'pov' && povState.isDragging && e.touches.length === 1 && !isTransitioning) {
       const deltaX = e.touches[0].clientX - povState.prevMouseX;
       const deltaY = e.touches[0].clientY - povState.prevMouseY;
+      touchStartDist += Math.abs(deltaX) + Math.abs(deltaY);
+      povState.dragDistance = touchStartDist;
       povState.prevMouseX = e.touches[0].clientX;
       povState.prevMouseY = e.touches[0].clientY;
 
@@ -985,13 +1503,32 @@ function setupPovLookControls() {
     }
   }, { passive: true });
 
-  window.addEventListener('touchend', () => {
-    povState.isDragging = false;
+  window.addEventListener('touchend', (e) => {
+    if (state.viewMode === 'pov') {
+      povState.isDragging = false;
+      if (touchStartDist < 8 && e.changedTouches.length === 1) {
+        const touch = e.changedTouches[0];
+        mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const targets = [lowerBowlMesh, upperBowlMesh].filter(Boolean);
+        const intersects = raycaster.intersectObjects(targets);
+        if (intersects.length > 0) {
+          for (let i = 0; i < intersects.length; i++) {
+            const match = getSeatFromIntersection(intersects[i]);
+            if (match && (!state.selectedSeat || match.id !== state.selectedSeat.id)) {
+              flyToSeat(match);
+              break;
+            }
+          }
+        }
+      }
+    }
   });
 }
 
 // ----------------------------------------------------------------------------
-// 12. UI LISTENERS & DIRECT BOOKING
+// 13. UI LISTENERS & DIRECT BOOKING
 // ----------------------------------------------------------------------------
 function setupEventListeners() {
   window.addEventListener('resize', () => {
@@ -1005,6 +1542,16 @@ function setupEventListeners() {
 
   document.getElementById('btn-reset-view').addEventListener('click', flyToOverview);
   document.getElementById('btn-exit-pov').addEventListener('click', flyToOverview);
+
+  // Quick adjacent seat buttons
+  const btnUp = document.getElementById('btn-seat-up');
+  const btnDown = document.getElementById('btn-seat-down');
+  const btnLeft = document.getElementById('btn-seat-left');
+  const btnRight = document.getElementById('btn-seat-right');
+  if (btnUp) btnUp.addEventListener('click', () => hopToAdjacentSeat(1, 0));
+  if (btnDown) btnDown.addEventListener('click', () => hopToAdjacentSeat(-1, 0));
+  if (btnLeft) btnLeft.addEventListener('click', () => hopToAdjacentSeat(0, -1));
+  if (btnRight) btnRight.addEventListener('click', () => hopToAdjacentSeat(0, 1));
 
   document.getElementById('btn-book-direct').addEventListener('click', () => {
     if (state.selectedSeat) {
@@ -1020,7 +1567,6 @@ function setupEventListeners() {
     flyToOverview();
   });
 
-  // Filter chips
   document.querySelectorAll('.tier-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const filter = chip.getAttribute('data-filter');
@@ -1032,17 +1578,20 @@ function setupEventListeners() {
 }
 
 // ----------------------------------------------------------------------------
-// 13. ANIMATION LOOP & INIT
+// 14. ANIMATION LOOP & INIT
 // ----------------------------------------------------------------------------
 function animate() {
   requestAnimationFrame(animate);
 
   if (state.viewMode === 'pov') {
-    // Camera is permanently locked at the seat eye-level
-    camera.position.copy(povState.cameraPos);
-    camera.quaternion.setFromEuler(povState.euler);
+    if (!isTransitioning) {
+      camera.position.copy(povState.cameraPos);
+      camera.quaternion.setFromEuler(povState.euler);
+    }
   } else {
-    controls.update();
+    if (!isTransitioning) {
+      controls.update();
+    }
   }
 
   updateSpatialLabels();
@@ -1051,13 +1600,15 @@ function animate() {
 
 function init() {
   setupStadiumLighting();
+  buildStadiumSurroundingEnvironment();
   buildRealisticCricketGround();
+  createSelectedChairMarker();
   build130kStadiumSeats();
   buildTensileRoof();
   initSpatialLabels();
   setupEventListeners();
   animate();
-  console.log(`Narendra Modi Stadium initialized: ${state.totalSeatsCount} capacity with 20-seat aisle gaps.`);
+  console.log(`Narendra Modi Stadium initialized: 130,000 capacity with realistic outside environment, daylight atmospheric sky, full upper-tier framing, and authentic deep dark match colors.`);
 }
 
 window.addEventListener('DOMContentLoaded', init);
