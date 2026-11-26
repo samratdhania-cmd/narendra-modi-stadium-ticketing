@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Narendra Modi Stadium • Official 3D Seating Map & Ticket Booking</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Three.js and GSAP for 3D graphics & camera transitions -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Ambient Stadium Vignette -->
+  <div class="overlay-vignette"></div>
+
+  <!-- Header Navigation -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-badge">OFFICIAL 3D SEATING MAP • 132,000 CAPACITY</div>
+      <div class="brand-title">NARENDRA MODI STADIUM</div>
+    </div>
+
+    <div class="event-capsule">
+      <div class="live-indicator"><span class="pulse"></span> 3D LIVE SIGHTLINE MAP</div>
+      <div class="matchup">
+        <span class="team home"><span class="flag">🇮🇳</span> INDIA</span>
+        <span class="vs">VS</span>
+        <span class="team away">AUSTRALIA <span class="flag">🇦🇺</span></span>
+      </div>
+      <div class="event-meta">ICC WORLD CUP FINAL • GCA MOTERA, AHMEDABAD</div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btn-reset-view" class="btn-ghost">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        Stadium Aerial View
+      </button>
+      <div class="cart-pill" id="cart-pill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span id="selected-seat-count">0 Seats</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- View Mode Indicator Bar (Top Center) -->
+  <div class="view-status-bar" id="view-status-bar">
+    <span class="mode-tag" id="current-view-mode">OFFICIAL SEATING MAP</span>
+    <span class="mode-desc" id="current-view-desc">Select any block (A-H, J, K, L, M, N, P, Q, R) to inspect real sightlines</span>
+  </div>
+
+  <!-- 3D Floating Spatial Labels Layer (Projected from 3D space) -->
+  <div id="spatial-labels-container"></div>
+
+  <!-- Floating 3D Hover Tooltip -->
+  <div class="seat-tooltip" id="seat-tooltip">
+    <div class="tooltip-header">
+      <span class="seat-code" id="tt-code">Block B • Row 4 • Seat 12</span>
+      <span class="seat-tier" id="tt-tier">LOWER BOWL ORANGE</span>
+    </div>
+    <div class="tooltip-body">
+      <div class="price-row">
+        <span class="label">Ticket Price</span>
+        <span class="val" id="tt-price">₹4,500</span>
+      </div>
+      <div class="sightline-row">
+        <span class="label">Pitch Sightline</span>
+        <span class="val highlight" id="tt-sightline">Pavilion End (Behind Wickets)</span>
+      </div>
+    </div>
+    <div class="tooltip-footer">Click seat to inspect real view from this seat</div>
+  </div>
+
+  <!-- Virtual Sightline (POV HUD with In-Seat Price & Booking) -->
+  <div class="pov-hud" id="pov-hud">
+    <div class="hud-reticle">
+      <div class="reticle-ring"></div>
+      <div class="reticle-dot"></div>
+      <span class="hud-label">PITCH SIGHTLINE POV</span>
+    </div>
+
+    <!-- Integrated In-Seat Pricing & Sightline Card -->
+    <div class="pov-info-card">
+      <div class="pov-badge-row">
+        <span class="pov-badge" id="pov-tier-badge">BLOCK B • LOWER BOWL ORANGE</span>
+        <span class="pov-status-live">● AVAILABLE</span>
+      </div>
+
+      <h3 id="pov-seat-name">Block B • Row 4 • Seat 12</h3>
+      
+      <!-- Primary Seat Price Display right in the view -->
+      <div class="pov-price-container">
+        <div class="pov-price-label">SEAT TICKET PRICE</div>
+        <div class="pov-price-val" id="pov-seat-price">₹4,500</div>
+        <div class="pov-price-tax">+ ₹960 (Taxes & BCCI Fees) • ₹5,460 Total</div>
+      </div>
+
+      <div class="pov-metrics">
+        <div class="metric">
+          <span class="label">Distance to Pitch</span>
+          <span class="val" id="pov-distance">58.4 m</span>
+        </div>
+        <div class="metric">
+          <span class="label">Seat Height</span>
+          <span class="val" id="pov-elevation">+3.8 m</span>
+        </div>
+        <div class="metric">
+          <span class="label">Field Sightline</span>
+          <span class="val highlight" id="pov-angle">Behind Bowler (Pavilion End)</span>
+        </div>
+      </div>
+
+      <div class="pov-hint-drag">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg>
+        Drag mouse / swipe to look around stadium in 360° from this seat
+      </div>
+
+      <div class="pov-actions">
+        <button id="btn-book-direct" class="btn-primary">Book This Seat Now</button>
+        <button id="btn-exit-pov" class="btn-secondary">✕ Back to Stadium Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Block Filter Bar (Matched to the Official Map Colors) -->
+  <div class="tier-filter-bar">
+    <span class="filter-title">BLOCKS:</span>
+    <button class="tier-chip active" data-filter="all">All Blocks</button>
+    <button class="tier-chip chip-orange" data-filter="lower">Lower A-H (Orange)</button>
+    <button class="tier-chip chip-pink" data-filter="pink">Block J & R (Pink)</button>
+    <button class="tier-chip chip-green" data-filter="green">Block K & Q (Green)</button>
+    <button class="tier-chip chip-purple" data-filter="purple">Block L & P (Purple)</button>
+    <button class="tier-chip chip-cyan" data-filter="cyan">Block M (Cyan)</button>
+    <button class="tier-chip chip-blue" data-filter="blue">Block N (Royal Blue)</button>
+    <button class="tier-chip chip-suites" data-filter="suites">President Gallery & Suites</button>
+  </div>
+
+  <!-- Success Modal with Match Ticket Stub -->
+  <div class="modal-backdrop" id="success-modal">
+    <div class="success-card">
+      <div class="success-icon">✓</div>
+      <h2>Match Tickets Confirmed!</h2>
+      <p id="success-message">Your seats at Narendra Modi Stadium are officially booked.</p>
+      
+      <div class="ticket-stub" id="ticket-stub">
+        <div class="stub-left">
+          <div class="stub-event">INDIA VS AUSTRALIA</div>
+          <div class="stub-meta" id="stub-meta-details">BLOCK B • ROW 4 • SEAT 12</div>
+          <div class="stub-time">NARENDRA MODI STADIUM, AHMEDABAD</div>
+        </div>
+        <div class="stub-right">
+          <div class="qr-mock">||||| | |||| |||</div>
+          <span>BCCI GATE ENTRY</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-modal-close">Done & Return to Stadium</button>
+    </div>
+  </div>
+
+  <!-- Main JavaScript App Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

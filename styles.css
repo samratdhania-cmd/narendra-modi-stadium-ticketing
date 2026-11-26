@@ -1,0 +1,849 @@
+/* =====================================================================
+   NARENDRA MODI STADIUM (MOTERA, AHMEDABAD) • OFFICIAL 3D SEATING MAP
+   Colors matched precisely to the official circular diagram:
+   - Lower Blocks (A, B, C, D, E, F, G, H): Vibrant Amber/Orange
+   - Block J & R: Hot Pink
+   - Block K & Q: Vibrant Lime Green
+   - Block L & P: Royal Purple
+   - Block M: Bright Cyan / Turquoise
+   - Block N: Deep Royal Blue
+   - President Gallery & Suites: Multi-tier Hospitality
+   ===================================================================== */
+
+:root {
+  --bg-dark: #040508;
+  --bg-card: rgba(10, 14, 22, 0.88);
+  --bg-card-hover: rgba(18, 24, 36, 0.96);
+  --border-glass: rgba(255, 255, 255, 0.08);
+  --border-active: rgba(249, 115, 22, 0.6);
+
+  --text-main: #f3f6fa;
+  --text-muted: #8d9baa;
+  --text-dim: #546274;
+
+  /* Official Map Block Colors - Deep Dark Saturated Shades */
+  --block-orange: #b43403;
+  --block-pink: #9d174d;
+  --block-green: #166534;
+  --block-purple: #581c87;
+  --block-cyan: #0e7490;
+  --block-blue: #1e3a8a;
+  --block-suites: #94a3b8;
+
+  --accent-cyan: #00d4ff;
+  --accent-green: #10b981;
+
+  --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Space Grotesk', monospace;
+
+  --transition-smooth: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  font-family: var(--font-main);
+}
+
+/* 3D WebGL Canvas */
+#canvas-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* Atmospheric Floodlight Vignette */
+.overlay-vignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 50%, transparent 35%, rgba(6, 8, 12, 0.6) 75%, rgba(3, 4, 7, 0.96) 100%);
+}
+
+/* =====================================================================
+   HEADER BAR
+   ===================================================================== */
+.app-header {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.app-header > * {
+  pointer-events: auto;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--block-orange);
+  font-weight: 700;
+}
+
+.brand-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #fff;
+  text-shadow: 0 0 25px rgba(249, 115, 22, 0.4);
+}
+
+/* Matchup Center Capsule */
+.event-capsule {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 24px;
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-glass);
+  border-radius: 40px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--block-orange);
+  letter-spacing: 1.5px;
+  font-weight: 700;
+}
+
+.live-indicator .pulse {
+  width: 6px;
+  height: 6px;
+  background: var(--block-orange);
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--block-orange);
+  animation: pulse-glow 1.5s infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.4); }
+}
+
+.matchup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.matchup .home {
+  color: #fff;
+}
+
+.matchup .vs {
+  font-size: 11px;
+  color: #f59e0b;
+  font-weight: 700;
+}
+
+.matchup .away {
+  color: #e2e8f0;
+}
+
+.matchup .flag {
+  font-size: 14px;
+  margin-right: 4px;
+}
+
+.event-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* Header Action Buttons */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-ghost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass);
+  color: var(--text-main);
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.btn-ghost:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-active);
+  transform: translateY(-1px);
+}
+
+.cart-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(249, 115, 22, 0.12);
+  border: 1px solid var(--border-active);
+  color: var(--block-orange);
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =====================================================================
+   VIEW STATUS BAR (Top-Center)
+   ===================================================================== */
+.view-status-bar {
+  position: absolute;
+  top: 98px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(10, 14, 22, 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 20px;
+  border-radius: 20px;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.mode-tag {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--block-orange);
+  letter-spacing: 1px;
+}
+
+.mode-desc {
+  color: var(--text-muted);
+}
+
+/* =====================================================================
+   SPATIAL 3D LABELS (Projected from 3D stadium stands)
+   ===================================================================== */
+#spatial-labels-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.spatial-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 0.3s ease, transform 0.2s ease;
+}
+
+.spatial-badge:hover {
+  transform: translate(-50%, -58%) scale(1.08);
+}
+
+.badge-card {
+  background: rgba(10, 14, 22, 0.92);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 6px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+.badge-tier {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+.badge-price {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  font-family: var(--font-mono);
+}
+
+.badge-pin {
+  width: 2px;
+  height: 16px;
+  background: linear-gradient(to bottom, var(--block-orange), transparent);
+  margin-top: 2px;
+}
+
+/* Specific Badge Pin & Price Colors */
+.badge-orange .badge-price { color: var(--block-orange); }
+.badge-pink .badge-price { color: var(--block-pink); }
+.badge-green .badge-price { color: var(--block-green); }
+.badge-purple .badge-price { color: var(--block-purple); }
+.badge-cyan .badge-price { color: var(--block-cyan); }
+.badge-blue .badge-price { color: var(--block-blue); }
+.badge-suites .badge-price { color: #fff; }
+
+/* =====================================================================
+   HOVER SEAT TOOLTIP
+   ===================================================================== */
+.seat-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  background: rgba(10, 14, 22, 0.94);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-active);
+  border-radius: 14px;
+  padding: 12px 18px;
+  min-width: 220px;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  transform: translate(-50%, -125%);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.seat-tooltip.visible {
+  opacity: 1;
+}
+
+.tooltip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.seat-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.seat-tier {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--block-orange);
+  letter-spacing: 1px;
+  font-family: var(--font-mono);
+}
+
+.tooltip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.tooltip-body .price-row,
+.tooltip-body .sightline-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.tooltip-body .label { color: var(--text-muted); }
+.tooltip-body .val { font-weight: 700; color: #fff; }
+.tooltip-body .val.highlight { color: var(--accent-green); }
+
+.tooltip-footer {
+  font-size: 10px;
+  color: var(--block-orange);
+  text-align: center;
+  padding-top: 4px;
+  font-weight: 600;
+}
+
+/* =====================================================================
+   VIRTUAL SIGHTLINE (POV HUD)
+   ===================================================================== */
+.pov-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease;
+}
+
+.pov-hud.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hud-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  opacity: 0.65;
+}
+
+.reticle-ring {
+  width: 76px;
+  height: 76px;
+  border: 1px dashed rgba(249, 115, 22, 0.6);
+  border-radius: 50%;
+  animation: reticle-rotate 12s linear infinite;
+}
+
+@keyframes reticle-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.reticle-dot {
+  position: absolute;
+  top: 38px;
+  left: 38px;
+  width: 5px;
+  height: 5px;
+  background: var(--block-orange);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 12px var(--block-orange);
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--block-orange);
+  font-weight: 700;
+}
+
+/* Integrated In-Seat Pricing & Sightline Card (Bottom-Left) */
+.pov-info-card {
+  position: absolute;
+  bottom: 32px;
+  left: 32px;
+  width: 380px;
+  background: rgba(8, 12, 18, 0.94);
+  backdrop-filter: blur(28px);
+  border: 1px solid var(--border-active);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
+  z-index: 50;
+}
+
+.pov-badge-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.pov-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--block-orange);
+  letter-spacing: 1.5px;
+}
+
+.pov-status-live {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-green);
+  font-family: var(--font-mono);
+}
+
+.pov-info-card h3 {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 12px;
+  color: #fff;
+}
+
+/* Big In-Seat Price Container */
+.pov-price-container {
+  background: rgba(249, 115, 22, 0.1);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.pov-price-label {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 1.5px;
+  font-weight: 700;
+}
+
+.pov-price-val {
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff;
+  font-family: var(--font-mono);
+  letter-spacing: -0.5px;
+  margin: 2px 0;
+  text-shadow: 0 0 20px rgba(249, 115, 22, 0.5);
+}
+
+.pov-price-tax {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.pov-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.pov-metrics .metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pov-metrics .metric:nth-child(3) {
+  grid-column: span 2;
+}
+
+.pov-metrics .label {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.pov-metrics .val {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: #fff;
+}
+
+.pov-metrics .val.highlight {
+  color: var(--accent-green);
+}
+
+.pov-hint-drag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  line-height: 1.3;
+}
+
+.pov-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  border: none;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  box-shadow: 0 8px 25px rgba(249, 115, 22, 0.4);
+  transition: var(--transition-smooth);
+  flex: 1;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(249, 115, 22, 0.6);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glass);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  flex: 1;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* =====================================================================
+   BOTTOM BLOCK FILTER BAR (Exact Colors of Official Map)
+   ===================================================================== */
+.tier-filter-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-glass);
+  padding: 8px 16px;
+  border-radius: 40px;
+  z-index: 10;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.filter-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-right: 6px;
+}
+
+.tier-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.tier-chip:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tier-chip.active {
+  background: #fff;
+  color: #040508;
+  font-weight: 800;
+}
+
+/* Specific Chip Accent Colors on Hover/Active */
+.chip-orange.active { background: var(--block-orange); color: #fff; }
+.chip-pink.active { background: var(--block-pink); color: #fff; }
+.chip-green.active { background: var(--block-green); color: #fff; }
+.chip-purple.active { background: var(--block-purple); color: #fff; }
+.chip-cyan.active { background: var(--block-cyan); color: #040508; }
+.chip-blue.active { background: var(--block-blue); color: #fff; }
+.chip-suites.active { background: var(--block-suites); color: #040508; }
+
+/* =====================================================================
+   SUCCESS CONFIRMATION MODAL
+   ===================================================================== */
+.modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(4, 6, 9, 0.88);
+  backdrop-filter: blur(20px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.modal-backdrop.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.success-card {
+  width: 420px;
+  background: #0f131c;
+  border: 1px solid var(--border-active);
+  border-radius: 24px;
+  padding: 32px;
+  text-align: center;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.success-icon {
+  width: 58px;
+  height: 58px;
+  background: var(--block-orange);
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.success-card h2 {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.success-card p {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ticket-stub {
+  width: 100%;
+  background: #171d29;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  display: flex;
+  padding: 16px;
+  margin: 8px 0;
+}
+
+.stub-left {
+  flex: 1;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stub-event {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--block-orange);
+}
+
+.stub-meta {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stub-time {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.stub-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px dashed rgba(255, 255, 255, 0.15);
+  padding-left: 14px;
+  gap: 6px;
+}
+
+.qr-mock {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+}
+
+.stub-right span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  .app-header {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+  .event-capsule {
+    display: none;
+  }
+  .tier-filter-bar {
+    width: 95%;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .pov-info-card {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    bottom: 80px;
+  }
+}
